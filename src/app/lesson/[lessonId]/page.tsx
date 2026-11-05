@@ -114,7 +114,18 @@ export default function LessonRoomPage({
   searchParams: Promise<{ as?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-room-bg" aria-busy="true" aria-label="Joining lesson" />}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-dvh flex-col gap-3 bg-room-bg p-4" aria-busy="true" aria-label="Joining lesson">
+          <div className="h-10 rounded-lg bg-room-panel" />
+          <div className="flex flex-1 flex-col gap-3 sm:flex-row">
+            <div className="h-[300px] rounded-2xl bg-room-panel sm:h-auto sm:flex-[3]" />
+            <div className="h-64 rounded-2xl bg-room-panel sm:h-auto sm:flex-[2]" />
+          </div>
+          <div className="mx-auto h-14 w-full max-w-xl rounded-2xl bg-room-panel" />
+        </div>
+      }
+    >
       <Room params={params} searchParams={searchParams} />
     </Suspense>
   );

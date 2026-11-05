@@ -38,7 +38,7 @@ type FieldProps = {
 
 function SelectField({ id, label, value, display, options, onChange }: FieldProps) {
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <div className="grid min-w-0 grid-cols-1 gap-1.5">
       <span id={`${id}-label`} className="text-[13px] font-semibold text-foreground">
         {label}
       </span>

@@ -96,7 +96,19 @@ export function StudentsWorkspace({ subtitle, rows }: StudentsWorkspaceProps) {
         <section aria-label="Your students" className="overflow-hidden rounded-xl border border-border bg-card">
           {shown.length === 0 ? (
             <div className="p-5">
-              <EmptyState title="No students match" description="Try another student or parent name." />
+              {rows.length === 0 ? (
+                <EmptyState
+                  title="No students yet"
+                  description="Students appear here after their first booking with you."
+                  action={
+                    <Link href="/tutor/calendar" className={buttonVariants({ variant: "outline", size: "sm", className: "mt-1" })}>
+                      Open more hours
+                    </Link>
+                  }
+                />
+              ) : (
+                <EmptyState title="No students match" description="Try another student or parent name." />
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">

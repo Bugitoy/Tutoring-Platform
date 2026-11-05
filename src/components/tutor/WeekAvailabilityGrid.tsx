@@ -79,7 +79,7 @@ export function WeekAvailabilityGrid({ grid, today, booked, settings, isThisWeek
           </li>
         </ul>
 
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <div className="relative overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full min-w-[620px] table-fixed border-separate border-spacing-1 p-1">
             <caption className="sr-only">
               Your week. Choose a grey hour to open it for booking, or an open hour to close it.
@@ -183,9 +183,9 @@ function SlotCell({
     return (
       <Popover>
         <PopoverTrigger
-          aria-label={`${when}: lesson with ${detail?.studentName ?? "a student"}`}
           className={cn(box, "bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none")}
         >
+          <span className="sr-only">{when}: lesson with </span>
           <span className="truncate">{detail?.shortName ?? "Booked"}</span>
         </PopoverTrigger>
         {detail ? (
@@ -218,7 +218,7 @@ function SlotCell({
         role="img"
         className={cn(
           box,
-          isOpen ? "border-2 border-dashed border-status-success-fg text-status-success-fg opacity-60" : "bg-divider-soft",
+          isOpen ? "border-2 border-dashed border-input text-muted-foreground" : "bg-divider-soft",
         )}
       >
         {isOpen ? "Open" : null}

@@ -42,6 +42,12 @@ export function AppShell({ role, account, hideFindTutors = false, children }: Ap
   return (
     <PageTitleProvider>
       <div className="min-h-dvh bg-background">
+        <a
+          href="#main-content"
+          className="sr-only z-50 rounded-lg bg-card px-4 py-2 text-sm font-semibold text-primary shadow-md focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:outline-2 focus:outline-ring"
+        >
+          Skip to content
+        </a>
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-[240px] border-r border-border bg-card lg:flex">
           <div className="h-full w-full">
             <RoleSidebar role={role} items={items} account={account} />
@@ -104,7 +110,7 @@ export function AppShell({ role, account, hideFindTutors = false, children }: Ap
           </SheetContent>
         </Sheet>
 
-        <main className="lg:pl-[240px]">
+        <main id="main-content" tabIndex={-1} className="outline-none lg:pl-[240px]">
           <div className="px-4 py-4 pb-24 sm:px-4 sm:pb-8 lg:px-10 lg:py-8">{children}</div>
         </main>
 

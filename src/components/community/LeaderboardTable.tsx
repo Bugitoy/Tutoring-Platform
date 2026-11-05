@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { Avatar } from "@/components/shared/Avatar";
+import { ScrollRegion } from "@/components/shared/ScrollRegion";
 import { cn } from "cn";
 import type { LeaderboardRow } from "@/lib/types";
 
@@ -14,7 +15,7 @@ const HEAD = "px-4 py-3 text-left text-[11px] font-bold tracking-[0.07em] text-m
 export function LeaderboardTable({ rows, caption }: { rows: LeaderboardRow[]; caption: string }) {
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="overflow-x-auto">
+      <ScrollRegion label={caption}>
         <table className="w-full min-w-[620px] border-collapse text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead>
@@ -73,7 +74,7 @@ export function LeaderboardTable({ rows, caption }: { rows: LeaderboardRow[]; ca
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </div>
   );
 }

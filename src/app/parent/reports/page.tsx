@@ -4,6 +4,7 @@ import { ReportCard } from "@/components/reports/ReportCard";
 import { ReportFilters, type ReportPeriod } from "@/components/reports/ReportFilters";
 import { CheckboxCard } from "@/components/shared/CheckboxCard";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { PageSkeleton } from "@/components/shared/PageSkeleton";
 import { NoticeBox } from "@/components/shared/NoticeBox";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { UrlSegmentedControl } from "@/components/shared/UrlSegmentedControl";
@@ -145,7 +146,7 @@ async function ParentReports({ searchParams }: { searchParams: SearchParams }) {
 
 export default function ParentReportsPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<div className="h-96 rounded-xl bg-divider-soft" aria-busy="true" />}>
+    <Suspense fallback={<PageSkeleton layout="list" label="Loading reports" />}>
       <ParentReports searchParams={searchParams} />
     </Suspense>
   );

@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+/.design-compare
 
 # next.js
 /.next/

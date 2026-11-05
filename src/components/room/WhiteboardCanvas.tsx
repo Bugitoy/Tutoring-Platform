@@ -146,6 +146,7 @@ export default function WhiteboardCanvas({
   const cursorRef = useRef<HTMLSpanElement>(null);
   const toolRef = useRef<WhiteboardTool | null>(tool);
   const versionRef = useRef<number | null>(null);
+  const fittedRef = useRef(false);
 
   const [initialData] = useState(() => ({
     elements: board ? convertToExcalidrawElements(boardElements(board)) : [],
@@ -214,6 +215,12 @@ export default function WhiteboardCanvas({
         }}
         onScrollChange={(scrollX, scrollY, zoom) => followCanvas(scrollX, scrollY, zoom.value)}
         onChange={(elements, appState) => {
+          if (!fittedRef.current && api && elements.length > 0) {
+            fittedRef.current = true;
+            if (window.matchMedia("(max-width: 639px)").matches) {
+              api.scrollToContent(elements, { fitToViewport: true, viewportZoomFactor: 0.9, animate: false });
+            }
+          }
           const next = toolFromExcalidraw(appState.activeTool.type);
           if (next !== toolRef.current) {
             toolRef.current = next;

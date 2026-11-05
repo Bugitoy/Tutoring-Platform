@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageSkeleton } from "@/components/shared/PageSkeleton";
 import { FindTutors } from "@/components/tutors/FindTutors";
 import { getDemoSession } from "@/lib/data/profiles";
 import { searchTutors } from "@/lib/data/tutors";
@@ -16,7 +17,7 @@ export default function StudentTutorsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <Suspense fallback={<div className="min-h-40" />}>
+    <Suspense fallback={<PageSkeleton layout="list" label="Loading tutors" />}>
       <StudentFindTutors searchParams={searchParams} />
     </Suspense>
   );

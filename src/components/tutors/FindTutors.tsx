@@ -69,7 +69,7 @@ export function FindTutors({
   return (
     <>
       <PageHeader title="Find a tutor" subtitle={subtitle} />
-      <div className="lg:grid lg:grid-cols-[minmax(320px,1fr)_minmax(0,3fr)] lg:items-start lg:gap-6">
+      <div className="lg:grid lg:grid-cols-[minmax(320px,1fr)_minmax(0,3fr)] xl:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] lg:items-start lg:gap-6">
         <div className="hidden lg:block">{renderFilters()}</div>
         <div>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

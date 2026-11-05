@@ -17,7 +17,7 @@ export function SectionCard({ title, action, children, className }: SectionCardP
       )}
     >
       {title || action ? (
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           {title ? <h2 className="text-[17px] font-bold text-foreground">{title}</h2> : <span />}
           {action}
         </div>

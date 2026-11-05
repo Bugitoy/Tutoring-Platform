@@ -41,7 +41,7 @@ async function StudentLibrary() {
         title="Library"
         subtitle={`Your lesson notes, past papers and resources from tutors, filtered to the ${curriculum?.name ?? "your"} syllabus.`}
       />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <LibraryWorkspace
           rows={rows}
           subjects={subjects}
@@ -62,7 +62,7 @@ export default function StudentLibraryPage() {
       fallback={
         <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading">
           <div className="h-20 rounded-xl bg-divider-soft" />
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
             <div className="h-96 rounded-xl bg-divider-soft" />
             <div className="h-96 rounded-xl bg-divider-soft" />
           </div>

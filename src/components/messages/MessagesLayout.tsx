@@ -31,7 +31,7 @@ export function MessagesLayout({ viewer, threads, conversation, threadOpen, base
       <div
         className={cn(
           PANEL,
-          "w-full rounded-none border-0 lg:flex lg:w-auto lg:min-w-[250px] lg:flex-[1_1_0] lg:rounded-xl lg:border",
+          "w-full rounded-none border-0 lg:flex lg:w-auto lg:min-w-[260px] lg:flex-[1_1_0] lg:rounded-xl lg:border",
           threadOpen ? "hidden" : "flex flex-col",
         )}
       >
@@ -41,7 +41,7 @@ export function MessagesLayout({ viewer, threads, conversation, threadOpen, base
       <div
         className={cn(
           PANEL,
-          "min-w-0 flex-[3_1_0] flex-col rounded-none border-0 lg:flex lg:rounded-xl lg:border",
+          "min-w-0 flex-[2_1_0] flex-col rounded-none border-0 lg:flex lg:rounded-xl lg:border",
           threadOpen ? "flex" : "hidden",
         )}
       >
@@ -71,7 +71,7 @@ export function MessagesLayout({ viewer, threads, conversation, threadOpen, base
       </div>
 
       {conversation ? (
-        <aside aria-label="About this conversation" className="hidden min-w-[230px] flex-[1_1_0] overflow-y-auto xl:block">
+        <aside aria-label="About this conversation" className="hidden min-w-[240px] flex-[1_1_0] overflow-y-auto xl:block">
           <ConversationContext context={conversation.context} safety={conversation.safety} />
         </aside>
       ) : null}

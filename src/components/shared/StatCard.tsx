@@ -19,10 +19,9 @@ export function StatCard({ label, value, subline, progress, className }: StatCar
       {typeof progress === "number" ? (
         <Progress
           value={progress}
+          aria-label={label}
           className="mt-3 gap-0 [&_[data-slot=progress-track]]:h-2 [&_[data-slot=progress-track]]:bg-border"
-        >
-          <span className="sr-only">{progress}% complete</span>
-        </Progress>
+        />
       ) : null}
     </section>
   );

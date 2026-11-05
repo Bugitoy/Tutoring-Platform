@@ -91,7 +91,7 @@ export function MonthCalendar<E extends CalendarEventBase>({
         ))}
       </ul>
 
-      <div className={cn("overflow-x-auto transition-opacity", busy && "opacity-60")} aria-busy={busy}>
+      <div className={cn("relative overflow-x-auto transition-opacity", busy && "opacity-60")} aria-busy={busy}>
         <div className="overflow-hidden rounded-xl border border-border sm:min-w-[560px]">
           <div className="grid grid-cols-7 gap-px border-b border-border bg-border">
             {WEEKDAYS.map((weekday) => (
@@ -109,6 +109,7 @@ export function MonthCalendar<E extends CalendarEventBase>({
                   const isToday = date === today;
                   const selected = date === selectedDate;
                   const count = dayEvents.length;
+                  const label = `${formatYmdLong(date)}, ${count === 0 ? "no lessons" : count === 1 ? "1 lesson" : `${count} lessons`}`;
                   return (
                     <div key={date} className="contents">
                       <button
@@ -118,7 +119,6 @@ export function MonthCalendar<E extends CalendarEventBase>({
                         }}
                         type="button"
                         tabIndex={date === tabStop ? 0 : -1}
-                        aria-label={`${formatYmdLong(date)}, ${count === 0 ? "no lessons" : count === 1 ? "1 lesson" : `${count} lessons`}`}
                         aria-pressed={selected}
                         aria-current={isToday ? "date" : undefined}
                         onClick={() => {
@@ -131,7 +131,9 @@ export function MonthCalendar<E extends CalendarEventBase>({
                           selected && "bg-accent/60 ring-2 ring-primary ring-inset",
                         )}
                       >
+                        <span className="sr-only">{count > 0 ? `${label}: ` : label}</span>
                         <span
+                          aria-hidden="true"
                           className={cn(
                             "inline-flex size-6 items-center justify-center self-start rounded-full text-[13px] font-semibold",
                             inMonth ? "text-foreground" : "text-text-faint",

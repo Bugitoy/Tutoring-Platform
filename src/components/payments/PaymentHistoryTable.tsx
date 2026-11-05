@@ -30,7 +30,7 @@ export function PaymentHistoryTable({ payments, variant }: PaymentHistoryTablePr
           <EmptyState title="No payments yet" description="Lessons you book and pay for appear here with a receipt." />
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[640px] border-collapse text-sm">
             <thead className="bg-surface-subtle">
               <tr>
@@ -65,7 +65,10 @@ export function PaymentHistoryTable({ payments, variant }: PaymentHistoryTablePr
                       {payment.receiptUrl ? (
                         <ReceiptButton label={`${payment.description}, ${formatDayMonth(payment.date)}`} />
                       ) : (
-                        <span aria-label="No receipt yet" className="text-muted-foreground">—</span>
+                        <span className="text-muted-foreground">
+                          <span aria-hidden="true">—</span>
+                          <span className="sr-only">No receipt yet</span>
+                        </span>
                       )}
                     </td>
                   </tr>

@@ -10,12 +10,11 @@ const ROLES: { role: Role; label: string }[] = [
   { role: "tutor", label: "Tutor" },
 ];
 
+/** Shown on the demo too, so a viewer can move between Student, Parent and Tutor without signing in. */
 export function DevRoleSwitcher({ role }: { role: Role }) {
-  if (process.env.NODE_ENV === "production") return null;
-
   return (
     <div className="fixed right-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 rounded-full border border-border bg-card p-1 shadow-none lg:bottom-4">
-      <p className="sr-only">Development role switcher</p>
+      <p className="sr-only">Preview as</p>
       <div className="flex">
         {ROLES.map((item) => (
           <Link

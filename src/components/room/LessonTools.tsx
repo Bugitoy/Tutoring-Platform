@@ -80,7 +80,7 @@ export function LessonTools({ tab, onTabChange, unread, whiteboard, chat, goal }
     <Tabs.Root
       value={tab}
       onValueChange={(value) => onTabChange(value as ToolsTab)}
-      className="flex min-h-0 flex-1 flex-col gap-3 sm:min-h-[480px] sm:flex-[1_1_420px] sm:gap-0 sm:overflow-hidden sm:rounded-2xl sm:bg-card sm:text-card-foreground"
+      className="flex min-h-0 flex-1 flex-col gap-3 sm:min-h-[480px] sm:flex-[1_1_420px] xl:flex-[1_1_40%] sm:gap-0 sm:overflow-hidden sm:rounded-2xl sm:bg-card sm:text-card-foreground"
     >
       <Tabs.List
         aria-label="Lesson tools"

@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { io } from "next/cache";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { NavyCard } from "@/components/shared/NavyCard";
+import { ScrollRegion } from "@/components/shared/ScrollRegion";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { DownloadStatementButton } from "@/components/tutor/DownloadStatementButton";
 import { EarningsChart } from "@/components/tutor/EarningsChart";
@@ -63,7 +65,14 @@ async function TutorEarnings() {
             <h2 className="text-[17px] font-bold text-foreground">Recent lessons</h2>
             <DownloadStatementButton fileName={`thanodi-statement-${gaboroneDate(now)}.csv`} rows={csv} />
           </div>
-          <div className="overflow-x-auto">
+          {rows.length === 0 ? (
+            <EmptyState
+              className="mx-5 mb-5"
+              title="No paid lessons yet"
+              description="Each lesson appears here with what the parent paid and what you earn."
+            />
+          ) : (
+          <ScrollRegion label="Recent lessons">
             <table className="w-full min-w-[720px] text-left text-[13px]">
               <thead className="border-y border-border bg-surface-subtle text-[11px] font-bold tracking-[0.07em] whitespace-nowrap text-muted-foreground uppercase">
                 <tr>
@@ -90,7 +99,8 @@ async function TutorEarnings() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
+          )}
         </section>
       </div>
     </>

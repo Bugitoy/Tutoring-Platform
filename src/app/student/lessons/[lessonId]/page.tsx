@@ -6,6 +6,7 @@ import { JoinLessonButton } from "@/components/lessons/JoinLessonButton";
 import { RatingStars } from "@/components/lessons/RatingStars";
 import { WhiteboardThumb } from "@/components/lessons/WhiteboardThumb";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { PageSkeleton } from "@/components/shared/PageSkeleton";
 import { NavyCard } from "@/components/shared/NavyCard";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { StatusPill } from "@/components/shared/StatusPill";
@@ -65,7 +66,7 @@ async function LessonSummary({ params }: { params: Params }) {
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           {!report ? (
             <EmptyState
               title="Your summary isn’t ready yet"
@@ -141,7 +142,7 @@ async function LessonSummary({ params }: { params: Params }) {
           )}
         </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           {report?.homework ? (
             <HomeworkCard
               lessonId={lesson.id}
@@ -192,7 +193,7 @@ async function LessonSummary({ params }: { params: Params }) {
 
 export default function StudentLessonSummaryPage({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<div className="h-96 rounded-xl bg-divider-soft" aria-busy="true" />}>
+    <Suspense fallback={<PageSkeleton layout="split" label="Loading lesson summary" />}>
       <LessonSummary params={params} />
     </Suspense>
   );
