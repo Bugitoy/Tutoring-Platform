@@ -9,8 +9,8 @@ const base = process.argv[2] ?? "http://localhost:3000";
 const only = process.argv[3]?.split(",");
 const OUT = ".design-compare";
 const SCREENS = {
-  "lesson-room-desktop": "/lesson/lesson-neo-oct-22-pm",
-  "lesson-room-phone": "/lesson/lesson-neo-oct-22-pm",
+  "lesson-room-desktop": "/lesson/lesson-neo-oct-22-pm?call=demo",
+  "lesson-room-phone": "/lesson/lesson-neo-oct-22-pm?call=demo",
   "student-my-lessons": "/student/lessons",
   "student-lesson-summary": "/student/lessons/lesson-neo-oct-20",
   "student-find-tutors": "/student/tutors",

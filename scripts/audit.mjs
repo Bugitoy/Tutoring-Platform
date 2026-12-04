@@ -40,7 +40,8 @@ const ROUTES = flag("routes")?.split(",") ?? [
   "/tutor/resources",
   "/tutor/earnings",
   "/tutor/profile",
-  "/lesson/lesson-neo-oct-22-pm",
+  // Demo mode keeps the designed placeholders instead of joining a real call.
+  "/lesson/lesson-neo-oct-22-pm?call=demo",
 ];
 const WIDTHS = (flag("widths") ?? "360,768,1024,1440").split(",").map(Number);
 const AXE_WIDTHS = new Set([360, 1440]);
