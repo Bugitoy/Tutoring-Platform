@@ -8,7 +8,8 @@ import {
   validateQuestion,
   workingParts,
 } from "./community";
-import { CONTACT_MASK, findContactDetails, maskContactDetails } from "./contactSafety";
+import { findContactDetails } from "./contactSafety";
+import { splitLinks } from "./links";
 import { getCurriculum } from "./curricula";
 import { createBooking, declinePaymentRequest, payPaymentRequest, requestParentPayment } from "./data/booking";
 import {
@@ -59,20 +60,40 @@ describe("Contact safety (sections 7.8 and 7.10)", () => {
       assert.deepEqual(findContactDetails(text), [], text);
     }
   });
+});
 
-  it("masks every contact detail and says so", () => {
-    const result = maskContactDetails("Text 71234567 or email me@example.com");
-    assert.equal(result.masked, true);
-    assert.equal(result.text, `Text ${CONTACT_MASK} or email ${CONTACT_MASK}`);
-    assert.deepEqual(maskContactDetails("See you on Thursday"), { text: "See you on Thursday", masked: false });
+describe("Links in chat", () => {
+  it("makes web addresses and emails clickable, leaving the rest as text", () => {
+    assert.deepEqual(splitLinks("Notes at www.example.com/quadratics, or mail me@example.com."), [
+      { text: "Notes at " },
+      { text: "www.example.com/quadratics", href: "https://www.example.com/quadratics" },
+      { text: ", or mail " },
+      { text: "me@example.com", href: "mailto:me@example.com" },
+      { text: "." },
+    ]);
+    assert.deepEqual(splitLinks("(see https://example.org/a?b=1)"), [
+      { text: "(see " },
+      { text: "https://example.org/a?b=1", href: "https://example.org/a?b=1" },
+      { text: ")" },
+    ]);
+    assert.deepEqual(splitLinks("Try bit.ly/x2 now"), [
+      { text: "Try " },
+      { text: "bit.ly/x2", href: "https://bit.ly/x2" },
+      { text: " now" },
+    ]);
+  });
+
+  it("leaves maths, numbers and other kinds of link alone", () => {
+    for (const text of ["x² − 5x + 6 = 0", "Call 71 234 567", "2.5 × 3.1 = 7.75", "javascript:alert(1)"]) {
+      assert.deepEqual(splitLinks(text), [{ text }], text);
+    }
   });
 });
 
 describe("Messages (section 7.10)", () => {
-  it("masks contact details in sent messages", async () => {
-    const { messages, masked } = await sendMessage("thread-neo-molefe", IDS.neo, { text: "my number is 71 234 567" }, now);
-    assert.equal(masked, true);
-    assert.equal(messages[0].text, `my number is ${CONTACT_MASK}`);
+  it("sends messages as typed, contact details included", async () => {
+    const { messages } = await sendMessage("thread-neo-molefe", IDS.neo, { text: " my number is 71 234 567 " }, now);
+    assert.equal(messages[0].text, "my number is 71 234 567");
   });
 
   it("won't post into a thread you aren't in", async () => {

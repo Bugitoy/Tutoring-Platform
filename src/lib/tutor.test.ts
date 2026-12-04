@@ -61,7 +61,7 @@ describe("Tutor · Today (section 7.18)", () => {
     const lessons = await getTutorDay(IDS.molefe, today);
     const pills = lessons.map((lesson) => lessonStatusView(lesson, "tutor", { now }).label);
     assert.deepEqual(pills, ["Report sent", "Report due", "Starts in 2 h", "Confirmed"]);
-    assert.deepEqual((await getReportsDue(IDS.molefe)).map((lesson) => lesson.id), ["lesson-neo-oct-22-am"]);
+    assert.deepEqual((await getReportsDue(IDS.molefe, now)).map((lesson) => lesson.id), ["lesson-neo-oct-22-am"]);
   });
 
   it("rejects a report that is too short or missing late minutes", () => {
@@ -142,7 +142,7 @@ describe("After-class report feeds three screens (section 8.3)", () => {
 
     const after = await getReportsForParent(IDS.masego, IDS.neo);
     assert.equal(after[0].lesson.id, "lesson-neo-oct-22-am");
-    assert.deepEqual(await getReportsDue(IDS.molefe), []);
+    assert.deepEqual(await getReportsDue(IDS.molefe, now), []);
 
     const roster = await getTutorRoster(IDS.molefe, now);
     assert.equal(roster[0].homework.label, "Due Sat");

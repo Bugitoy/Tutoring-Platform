@@ -10,7 +10,7 @@ import { AfterClassReportForm } from "@/components/tutor/AfterClassReportForm";
 import { buttonVariants } from "@/components/ui/button";
 import { nowIso } from "@/lib/clock";
 import { getTutorEarnings } from "@/lib/data/earnings";
-import { getReportsDue, getTutorDay, getTutorUpcoming, getTutorWeek } from "@/lib/data/lessons";
+import { getReportableLesson, getReportsDue, getTutorDay, getTutorUpcoming, getTutorWeek } from "@/lib/data/lessons";
 import { getDemoSession, listStudents } from "@/lib/data/profiles";
 import { getReportDraft } from "@/lib/data/reports";
 import { getTutorStats } from "@/lib/data/tutorWorkspace";
@@ -24,14 +24,16 @@ async function TutorToday({ searchParams }: { searchParams: Promise<{ report?: s
   const now = nowIso();
   const today = gaboroneDate(now);
   const { tutor } = await getDemoSession();
-  const [lessons, due, upcoming, earnings, stats, week, students] = await Promise.all([
+  const [lessons, due, upcoming, earnings, stats, week, students, requested] = await Promise.all([
     getTutorDay(tutor.id, today),
-    getReportsDue(tutor.id),
+    getReportsDue(tutor.id, now),
     getTutorUpcoming(tutor.id, now),
     getTutorEarnings(tutor.id),
     getTutorStats(tutor.id),
     getTutorWeek(tutor.id, weekStartOf(today)),
     listStudents(),
+    // Leaving a lesson lands here with ?report=; it can be written before the end time.
+    report ? getReportableLesson(tutor.id, report, now) : undefined,
   ]);
   const studentOf = (id: string) => students.find((student) => student.id === id);
 
@@ -40,7 +42,7 @@ async function TutorToday({ searchParams }: { searchParams: Promise<{ report?: s
   const thisWeek = lessonsOnGrid(week.lessons);
   const stillToTeach = thisWeek.filter((lesson) => upcoming.some((item) => item.id === lesson.id)).length;
 
-  const reportLesson = due.find((lesson) => lesson.id === report) ?? due[0];
+  const reportLesson = requested ?? due[0];
   const reportStudent = reportLesson ? studentOf(reportLesson.studentId) : undefined;
   const draft = reportLesson ? await getReportDraft(reportLesson.id) : undefined;
 

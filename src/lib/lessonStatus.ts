@@ -43,7 +43,10 @@ export function lessonStatusKey(lesson: Lesson, now: string): StatusKey {
       return "cancelled";
     case "booked": {
       const minutes = (new Date(lesson.start).getTime() - new Date(now).getTime()) / 60000;
-      return minutes > -lesson.durationMin && minutes <= SOON_MINUTES ? "soon" : "booked";
+      // Past its end time a lesson counts as finished, as in the room (section 8.2).
+      // TODO(spec): the backend marks it completed at the end time; until then lists read it here.
+      if (minutes <= -lesson.durationMin) return "done";
+      return minutes <= SOON_MINUTES ? "soon" : "booked";
     }
   }
 }

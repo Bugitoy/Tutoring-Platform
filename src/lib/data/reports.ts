@@ -1,6 +1,7 @@
 import { LESSONS } from "@/lib/mock/lessons";
 import { REPORT_DRAFTS, REPORTS, TERM_PROGRESS, TOPICS, WHITEBOARD_PAGES } from "@/lib/mock/reports";
 import { getStudentById } from "@/lib/mock/users";
+import { reportOpen } from "@/lib/room";
 import type {
   Lesson,
   Report,
@@ -102,6 +103,7 @@ export async function sendReport(input: ReportInput, tutorId: string, sentAt: st
   const lesson = LESSONS.find((item) => item.id === input.lessonId);
   if (!lesson || lesson.tutorId !== tutorId) throw new Error("We couldn’t find that lesson.");
   if (lesson.reportStatus === "report_sent") throw new Error("This report has already been sent.");
+  if (!reportOpen(lesson, sentAt)) throw new Error("You can write the report once the lesson has started.");
 
   const report = buildReport(input, REPORT_DRAFTS[lesson.id] ?? {}, sentAt);
   REPORTS.push(report);

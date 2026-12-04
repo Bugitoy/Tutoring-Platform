@@ -3,6 +3,7 @@ import { addGaboroneDays, gaboroneDate } from "@/lib/format";
 import { LESSONS, OPEN_SLOTS, PAYMENT_REQUESTS } from "@/lib/mock/lessons";
 import { REPORTS } from "@/lib/mock/reports";
 import { getStudentById } from "@/lib/mock/users";
+import { reportDue, reportOpen } from "@/lib/room";
 import type { Lesson, PaymentRequest, Report, Slot } from "@/lib/types";
 
 const BLOCKING = new Set<Lesson["status"]>(["booked", "live", "awaiting_payment"]);
@@ -65,11 +66,15 @@ export async function getTutorDay(tutorId: string, date: string): Promise<Lesson
   ).sort(byStart);
 }
 
-/** Finished lessons still waiting for the after-class report, oldest first. */
-export async function getReportsDue(tutorId: string): Promise<Lesson[]> {
-  return LESSONS.filter(
-    (lesson) => lesson.tutorId === tutorId && lesson.status === "completed" && lesson.reportStatus === "report_due",
-  ).sort(byStart);
+/** Lessons past their end time still waiting for the after-class report, oldest first. */
+export async function getReportsDue(tutorId: string, now: string): Promise<Lesson[]> {
+  return LESSONS.filter((lesson) => lesson.tutorId === tutorId && reportDue(lesson, now)).sort(byStart);
+}
+
+/** A lesson the tutor can write the report for: it has started and the report isn't sent yet. */
+export async function getReportableLesson(tutorId: string, lessonId: string, now: string): Promise<Lesson | undefined> {
+  const lesson = LESSONS.find((item) => item.id === lessonId);
+  return lesson && lesson.tutorId === tutorId && reportOpen(lesson, now) ? lesson : undefined;
 }
 
 /** Booked or live lessons that haven't ended, soonest first. */
