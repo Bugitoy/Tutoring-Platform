@@ -9,7 +9,6 @@ import type { Parent, Student, StudentPreferences } from "@/lib/types";
 import { formatInTimeZone } from "date-fns-tz";
 
 const DEFAULT_PREFERENCES: StudentPreferences = {
-  videoQuality: "auto",
   remindBeforeLesson: true,
   homeworkReminders: true,
   showOnLeaderboard: false,

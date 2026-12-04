@@ -6,7 +6,8 @@ import { cn } from "cn";
 export type TileOption<T extends string> = { value: T; label: string; description?: string };
 
 type TileRadioGroupProps<T extends string> = {
-  value: T;
+  /** Undefined shows no tile selected, e.g. a preference not chosen yet. */
+  value: T | undefined;
   options: TileOption<T>[];
   onChange: (value: T) => void;
   label: string;
@@ -27,7 +28,8 @@ export function TileRadioGroup<T extends string>({
   return (
     <RadioGroup
       aria-label={label}
-      value={value}
+      // `null` keeps the group controlled with nothing selected (undefined would make it uncontrolled).
+      value={value ?? null}
       onValueChange={(next) => {
         const picked = options.find((option) => option.value === next);
         if (picked) onChange(picked.value);

@@ -208,6 +208,11 @@ export function StudentProfileForm({ initials, summary, initial, parent, cardLab
               options={VIDEO}
               onChange={(videoQuality) => setDraft({ ...draft, preferences: { ...draft.preferences, videoQuality } })}
             />
+            {draft.preferences.videoQuality ? null : (
+              <p className="mt-2 text-[13px] text-muted-foreground">
+                Not chosen yet: Data saver on mobile data, Auto on Wi-Fi.
+              </p>
+            )}
             <div className="mt-4 flex flex-col gap-3">
               {PREFERENCE_CHECKS.map(({ key, label }) => (
                 <label key={key} className="flex items-center gap-3 text-sm text-foreground">
