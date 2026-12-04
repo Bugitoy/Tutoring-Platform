@@ -36,7 +36,8 @@ export interface StudentPermissions {
 export type VideoQuality = "hd" | "auto" | "data_saver";
 
 export interface StudentPreferences {
-  videoQuality: VideoQuality;
+  /** Not chosen yet: the room starts on Data saver on mobile data, Auto otherwise. */
+  videoQuality?: VideoQuality;
   remindBeforeLesson: boolean;
   homeworkReminders: boolean;
   showOnLeaderboard: boolean;
@@ -225,7 +226,10 @@ export interface LessonChatMessage {
   lessonId: string;
   senderId: string;
   sentAt: string;
+  /** Empty for a shared file. */
   text: string;
+  /** A document the tutor shared in the lesson; it's also added to the student's Library. */
+  file?: FileRef;
   readAt?: string;
 }
 

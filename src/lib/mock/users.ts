@@ -16,7 +16,6 @@ export const NEO: Student = {
   pronoun: "he",
   city: "Gaborone",
   preferences: {
-    videoQuality: "auto",
     remindBeforeLesson: true,
     homeworkReminders: true,
     showOnLeaderboard: false,

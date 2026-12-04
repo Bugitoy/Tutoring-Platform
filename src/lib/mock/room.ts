@@ -15,7 +15,7 @@ export const ROOM_BOARDS: Record<string, WhiteboardPage> = {
 };
 
 /** Two unread messages from Ms. Molefe are waiting when Neo joins the 17:00 lesson (design: "Chat · 2"). */
-export const LESSON_CHAT: LessonChatMessage[] = [
+export const LESSON_CHAT_SEED: readonly LessonChatMessage[] = [
   {
     id: "chat-neo-pm-1",
     lessonId: "lesson-neo-oct-22-pm",
@@ -39,3 +39,6 @@ export const LESSON_CHAT: LessonChatMessage[] = [
     text: "Try factorising it yourself first. Take the pen when you’re ready.",
   },
 ];
+
+/** The chat as it is now: the seed plus anything sent since. "Reset this lesson" puts it back to the seed. */
+export const LESSON_CHAT: LessonChatMessage[] = LESSON_CHAT_SEED.map((message) => ({ ...message }));
