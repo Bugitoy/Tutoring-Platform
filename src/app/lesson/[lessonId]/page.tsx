@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { DevClock } from "@/components/room/DevClock";
 import { LessonRoom } from "@/components/room/LessonRoom";
 import { Logo } from "@/components/shell/Logo";
 import { buttonVariants } from "@/components/ui/button";
@@ -8,10 +9,11 @@ import { nowIso } from "@/lib/clock";
 import { getCurriculum } from "@/lib/curricula";
 import { getDemoSession } from "@/lib/data/profiles";
 import { getLessonRoom } from "@/lib/data/room";
-import { formatTime, tutorShortName } from "@/lib/format";
+import { tutorShortName } from "@/lib/format";
+import { isCallConfigured, lessonCallIdentities } from "@/lib/livekit";
 import { courseLabel, subjectShort } from "@/lib/lessonStatus";
 import { subjectName } from "@/lib/matching";
-import { roomAccess, roomRoleParam } from "@/lib/room";
+import { lessonEndIso, lessonPhase, roomAccess, roomRoleParam } from "@/lib/room";
 import type { Role } from "@/lib/types";
 
 const CLOSED: Record<"parent" | "not_participant" | "ended" | "not_paid" | "missing", { title: string; body: string }> = {
@@ -46,20 +48,41 @@ function RoomClosed({ reason, role }: { reason: keyof typeof CLOSED; role: Role 
   );
 }
 
+type RoomSearchParams = {
+  as?: string;
+  /** `?call=demo` shows the designed placeholders without connecting (used by the screenshot scripts). */
+  call?: string;
+};
+
 async function Room({
   params,
   searchParams,
 }: {
   params: Promise<{ lessonId: string }>;
-  searchParams: Promise<{ as?: string }>;
+  searchParams: Promise<RoomSearchParams>;
 }) {
-  const [{ lessonId }, { as }] = await Promise.all([params, searchParams]);
+  const [{ lessonId }, { as, call }] = await Promise.all([params, searchParams]);
   const role = roomRoleParam(as);
   const [room, session] = await Promise.all([getLessonRoom(lessonId), getDemoSession()]);
   if (!room) return <RoomClosed reason="missing" role={role} />;
 
-  const access = roomAccess(room.lesson, role, session[role].id);
-  if (!access.ok) return <RoomClosed reason={access.reason} role={role} />;
+  const now = nowIso();
+  // Past the end time the room stays open only while someone is still in the call.
+  const callInProgress =
+    lessonPhase(room.lesson, now) === "after" && ((await lessonCallIdentities(lessonId))?.length ?? 0) > 0;
+  const access = roomAccess(room.lesson, role, session[role].id, { now, callInProgress });
+  const devClock =
+    process.env.NODE_ENV === "development" ? (
+      <DevClock lessonId={lessonId} now={now} start={room.lesson.start} end={lessonEndIso(room.lesson)} />
+    ) : null;
+  if (!access.ok) {
+    return (
+      <>
+        {devClock}
+        <RoomClosed reason={access.reason} role={role} />
+      </>
+    );
+  }
 
   const { lesson, student, tutor, chat, board } = room;
   const tutorPerson = { name: tutor.fullName, shortName: tutorShortName(tutor.fullName), initials: tutor.initials };
@@ -69,40 +92,40 @@ async function Room({
   const me = isTutor ? tutorPerson : studentPerson;
   const curriculum = getCurriculum(lesson.curriculumId)?.name ?? lesson.curriculumId;
   const subject = subjectName(lesson.curriculumId, lesson.subjectId) ?? lesson.subjectId;
-  const ends = new Date(new Date(lesson.start).getTime() + lesson.durationMin * 60000).toISOString();
+  const ends = lessonEndIso(lesson);
 
   return (
-    <LessonRoom
-      lessonId={lesson.id}
-      role={access.role}
-      viewerId={session[access.role].id}
-      start={lesson.start}
-      now={nowIso()}
-      title={`${subject} · ${lesson.title}`}
-      subline={`${curriculum} syllabus · 1:1 lesson with ${remote.name}`}
-      phoneTitle={lesson.title}
-      phoneSubline={`${remote.name} · ${courseLabel(lesson.curriculumId, lesson.subjectId)}`}
-      remote={remote}
-      self={{ ...me, label: `You (${me.shortName})` }}
-      names={{ [student.id]: student.firstName, [tutor.id]: tutorPerson.shortName }}
-      chat={chat}
-      initialQuality={isTutor ? "auto" : (student.preferences?.videoQuality ?? "auto")}
-      board={board}
-      goal={lesson.goal}
-      leaveDescription={
-        isTutor
-          ? `This ends the lesson for ${student.firstName} and opens your after-class report.`
-          : `You can rejoin until ${formatTime(ends)}.`
-      }
-      helper={
-        isTutor
-          ? undefined
-          : {
-              workingOn: `${subjectShort(lesson.curriculumId, lesson.subjectId)} · ${lesson.title}`,
-              tutorName: tutor.fullName,
-            }
-      }
-    />
+    <>
+      {devClock}
+      <LessonRoom
+        lessonId={lesson.id}
+        role={access.role}
+        call={call === "demo" || !isCallConfigured() ? "demo" : "live"}
+        viewerId={session[access.role].id}
+        start={lesson.start}
+        now={now}
+        end={ends}
+        title={`${subject} · ${lesson.title}`}
+        subline={`${curriculum} syllabus · 1:1 lesson with ${remote.name}`}
+        phoneTitle={lesson.title}
+        phoneSubline={`${remote.name} · ${courseLabel(lesson.curriculumId, lesson.subjectId)}`}
+        remote={remote}
+        self={{ ...me, label: `You (${me.shortName})` }}
+        names={{ [student.id]: student.firstName, [tutor.id]: tutorPerson.shortName }}
+        chat={chat}
+        savedQuality={isTutor ? undefined : student.preferences?.videoQuality}
+        board={board}
+        goal={lesson.goal}
+        helper={
+          isTutor
+            ? undefined
+            : {
+                workingOn: `${subjectShort(lesson.curriculumId, lesson.subjectId)} · ${lesson.title}`,
+                tutorName: tutor.fullName,
+              }
+        }
+      />
+    </>
   );
 }
 
@@ -111,7 +134,7 @@ export default function LessonRoomPage({
   searchParams,
 }: {
   params: Promise<{ lessonId: string }>;
-  searchParams: Promise<{ as?: string }>;
+  searchParams: Promise<RoomSearchParams>;
 }) {
   return (
     <Suspense
