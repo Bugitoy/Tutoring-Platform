@@ -17,9 +17,9 @@ function refresh() {
 export async function sendThreadMessage(viewer: Viewer, threadId: string, input: { text?: string; offer?: OfferInput }) {
   return attempt(async () => {
     if (input.offer && viewer !== "tutor") throw new Error("Only tutors can offer lesson times.");
-    const { masked } = await sendMessage(threadId, await sessionUserId(viewer), input, nowIso());
+    await sendMessage(threadId, await sessionUserId(viewer), input, nowIso());
     refresh();
-    return { masked };
+    return {};
   });
 }
 

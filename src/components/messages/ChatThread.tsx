@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "cn";
+import { LinkedText } from "@/components/shared/LinkedText";
 import { buttonVariants } from "@/components/ui/button";
 import { AttachmentBubble } from "./AttachmentBubble";
 import { Composer } from "./Composer";
@@ -69,7 +70,7 @@ export function ChatThread({ viewer, conversation, backHref, infoButton }: ChatT
               ) : (
                 <li key={item.id}>
                   <MessageBubble mine={item.mine} meta={item.meta} plain={!item.text}>
-                    {item.text ?? null}
+                    {item.text ? <LinkedText text={item.text} /> : null}
                     {item.file ? <AttachmentBubble {...item.file} /> : null}
                     {item.offer ? <LessonOfferCard {...item.offer} /> : null}
                   </MessageBubble>

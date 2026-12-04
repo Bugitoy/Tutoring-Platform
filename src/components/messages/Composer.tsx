@@ -1,12 +1,11 @@
 "use client";
 
-import { useId, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { shareThreadFile, sendThreadMessage } from "@/lib/actions/messages";
-import { CONTACT_NOTE, findContactDetails } from "@/lib/contactSafety";
 import { LessonOfferCard } from "./LessonOfferCard";
 import { OfferLessonDialog, type OfferDraft } from "./OfferLessonDialog";
 import type { MessagesViewer, OfferComposer } from "./types";
@@ -20,12 +19,10 @@ type ComposerProps = {
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 export function Composer({ viewer, threadId, offer }: ComposerProps) {
-  const id = useId();
   const [text, setText] = useState("");
   const [draft, setDraft] = useState<OfferDraft | null>(null);
   const [pending, startTransition] = useTransition();
   const fileInput = useRef<HTMLInputElement>(null);
-  const hasContact = findContactDetails(text).length > 0;
   const canSend = Boolean(text.trim() || draft) && !pending;
 
   function send(event: React.FormEvent) {
@@ -39,7 +36,6 @@ export function Composer({ viewer, threadId, offer }: ComposerProps) {
       }
       setText("");
       setDraft(null);
-      if (result.masked) toast.info(CONTACT_NOTE);
     });
   }
 
@@ -112,18 +108,12 @@ export function Composer({ viewer, threadId, offer }: ComposerProps) {
             value={text}
             maxLength={2000}
             onChange={(event) => setText(event.target.value)}
-            aria-describedby={hasContact ? `${id}-note` : undefined}
             className="h-11 min-w-0 flex-1 rounded-[10px]"
           />
           <Button type="submit" size="lg" disabled={!canSend} className="h-11 shrink-0 px-5">
             {pending ? "Sending…" : "Send"}
           </Button>
         </div>
-        {hasContact ? (
-          <p id={`${id}-note`} role="status" className="text-xs text-status-warning-fg">
-            {CONTACT_NOTE}
-          </p>
-        ) : null}
       </form>
     </div>
   );

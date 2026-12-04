@@ -277,21 +277,21 @@ function safetyNote(viewer: MessagesViewer, student: Student) {
   if (viewer === "parent") {
     return {
       lead,
-      text: "Messages between tutors and your child are visible to you. Phone numbers and outside links are hidden automatically to keep everyone safe.",
+      text: "Messages between tutors and your child are visible to you.",
     };
   }
   if (viewer === "tutor") {
     return {
       lead,
-      text: "You message parents here. Phone numbers and outside links are hidden automatically, and all lessons are booked and paid through Thanodi.",
+      text: "You message parents here, and all lessons are booked and paid through Thanodi.",
     };
   }
   return {
     lead,
     text:
       student.isUnder18 && student.linkedParentId
-        ? "Because you’re under 18, your linked parent can see your messages with tutors. Phone numbers and outside links are hidden automatically."
-        : "Phone numbers and outside links are hidden automatically to keep everyone safe.",
+        ? "Because you’re under 18, your linked parent can see your messages with tutors."
+        : "Lessons are booked and paid through Thanodi.",
   };
 }
 

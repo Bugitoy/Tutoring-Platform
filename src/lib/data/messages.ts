@@ -1,4 +1,3 @@
-import { maskContactDetails } from "@/lib/contactSafety";
 import { formatBookingWhen } from "@/lib/format";
 import { LIBRARY_ITEMS } from "@/lib/mock/resources";
 import { IDS } from "@/lib/mock/ids";
@@ -107,15 +106,14 @@ export async function sendMessage(
   senderId: string,
   input: { text?: string; offer?: OfferInput },
   now: string,
-): Promise<{ messages: Message[]; masked: boolean }> {
+): Promise<{ messages: Message[] }> {
   const thread = threadFor(threadId, senderId);
-  const raw = input.text?.trim() ?? "";
-  if (!raw && !input.offer) throw new Error("Write a message first.");
-  if (raw.length > 2000) throw new Error("Keep messages under 2,000 characters.");
+  const text = input.text?.trim() ?? "";
+  if (!text && !input.offer) throw new Error("Write a message first.");
+  if (text.length > 2000) throw new Error("Keep messages under 2,000 characters.");
   if (input.offer) assertOfferable(senderId, input.offer, now);
 
   const sentAt = nextSentAt(threadId, now);
-  const { text, masked } = maskContactDetails(raw);
   const created: Message[] = [];
   if (text) created.push({ id: messageId(), threadId, senderId, sentAt, kind: "text", text });
   if (input.offer) {
@@ -127,7 +125,7 @@ export async function sendMessage(
     created.push({ id: messageId(), threadId, senderId, sentAt, kind: "lesson_offer", offer });
   }
   for (const message of created) push(thread, message);
-  return { messages: created, masked };
+  return { messages: created };
 }
 
 export async function shareFile(
