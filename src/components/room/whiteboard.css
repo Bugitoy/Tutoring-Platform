@@ -1,28 +1,298 @@
-/* Thanodi draws its own toolbar; Excalidraw's menus, toolbars and footers stay hidden. */
-.thanodi-whiteboard {
-  background-size: 24px 24px;
-}
-
-.thanodi-whiteboard[data-grid="on"] {
-  background-image:
-    linear-gradient(var(--whiteboard-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--whiteboard-grid) 1px, transparent 1px);
-}
-
-.thanodi-whiteboard .excalidraw {
+/*
+ * Excalidraw's own toolbar, menus, panels and dialogs, in Thanodi's colours and font. Its variables
+ * are set on `.excalidraw`, so these override them there. Not scoped to the board: dialogs such as
+ * Mermaid open outside it, in their own `.excalidraw` container. The dark theme (your own choice, in
+ * its menu) keeps Excalidraw's dark colours apart from the accent.
+ */
+.excalidraw {
   --color-primary: var(--primary);
+  --color-primary-darker: var(--primary-hover);
+  --color-primary-darkest: var(--primary-hover);
+  --color-primary-light: var(--accent);
+  --color-primary-hover: var(--primary-hover);
+  --color-surface-primary-container: var(--accent);
+  --color-on-primary-container: var(--primary);
   --ui-font: var(--font-jakarta), system-ui, sans-serif;
+  --border-radius-md: 0.5rem;
+  --border-radius-lg: 0.75rem;
 }
 
-.thanodi-whiteboard .layer-ui__wrapper,
-.thanodi-whiteboard .FixedSideContainer,
-.thanodi-whiteboard .HintViewer,
-.thanodi-whiteboard .App-bottom-bar,
-.thanodi-whiteboard .App-mobile-menu,
-.thanodi-whiteboard .App-toolbar--mobile,
-.thanodi-whiteboard .mobile-misc-tools-container,
+.excalidraw.theme--light {
+  --island-bg-color: var(--card);
+  --default-border-color: var(--border);
+  --color-slider-track: var(--accent);
+}
+
+/*
+ * The style panel (colours, width, line style, layers…) drops down under the tool you're using,
+ * rather than down the left of the board over the working. WhiteboardCanvas measures the shift.
+ * Phones and narrow tablets keep Excalidraw's own palette button and pop-up.
+ */
+.thanodi-whiteboard .selected-shape-actions {
+  translate: var(--style-panel-x, 0) var(--style-panel-y, 0);
+}
+
+/* Closed by tapping the tool you're using. Not display: none, which leaves the opacity slider
+ * measuring a zero width. */
+.thanodi-whiteboard[data-style-panel="closed"] .selected-shape-actions {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.thanodi-whiteboard .selected-shape-actions .App-menu__left {
+  box-shadow: 0 10px 30px rgb(15 23 42 / 0.16);
+  /* A long panel (shapes) still scrolls with the wheel, trackpad or touch, without a scroll bar. */
+  scrollbar-width: none;
+}
+
+.thanodi-whiteboard .selected-shape-actions .App-menu__left::-webkit-scrollbar {
+  display: none;
+}
+
+/*
+ * Inside the lesson card there's no room for Excalidraw's welcome screen. Its Library button (top
+ * right, or beside the board on phones) is in the menu instead, as "Library".
+ */
+.thanodi-whiteboard .default-sidebar-trigger,
 .thanodi-whiteboard .welcome-screen-center,
-.thanodi-whiteboard .welcome-screen-decor,
-.thanodi-whiteboard .scroll-back-to-content {
+.thanodi-whiteboard .welcome-screen-decor {
   display: none !important;
+}
+
+/*
+ * "Saved to lesson notes" sits at the right of the footer, just left of the ? button, as a small
+ * white pill the button's height, with its shadow. (Excalidraw's computer layout only; its phone
+ * layout has no footer.)
+ */
+.thanodi-whiteboard .layer-ui__wrapper__footer {
+  /* Excalidraw lines the footer up at the top; at the bottom, the pill and ? stay level whatever
+   * their heights. */
+  align-items: flex-end;
+}
+
+.thanodi-whiteboard .footer-center {
+  justify-content: flex-end;
+  align-items: flex-end;
+  align-self: flex-end;
+  padding-inline-end: 0.5rem;
+}
+
+.thanodi-whiteboard-status {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2.25rem; /* The ? button's height. */
+  padding-inline: 0.75rem;
+  border-radius: var(--border-radius-lg);
+  background: var(--card);
+  box-shadow: var(--shadow-island);
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.excalidraw.theme--dark .thanodi-whiteboard-status {
+  background: var(--island-bg-color);
+}
+
+/*
+ * A section's pages as sheets of paper on a solid grey desk (SheetOverlay draws it, moved with the
+ * board's scroll and zoom). The desk lies over Excalidraw's drawing (also at z-index 1, earlier on the
+ * page), so anything past a page's edge is hidden, and under its selection canvas (2), so a hidden
+ * thing's outline still shows while selected. The page labels and + Add page sit above the selection
+ * canvas (3) and under Excalidraw's toolbar and panels (4).
+ */
+.thanodi-whiteboard {
+  isolation: isolate;
+  --board-desk: oklch(0.93 0.006 255);
+}
+
+.thanodi-whiteboard-desk {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/*
+ * Lined paper's lines and margin, drawn over Excalidraw's drawing (z-index 1, before the desk) and
+ * blended into it, so a stroke over a line stays the stroke's own colour, like ink on paper. In the
+ * dark theme Excalidraw inverts its canvas, so the lines lighten it instead.
+ */
+.thanodi-whiteboard-paper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+.thanodi-whiteboard-paper[data-dark] {
+  mix-blend-mode: screen;
+}
+
+.thanodi-whiteboard-sheet-controls {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.thanodi-whiteboard-sheet-controls > * {
+  pointer-events: auto;
+}
+
+/*
+ * The board's floating buttons (☰ menu, zoom, undo and redo, ?) are white with a soft shadow, like
+ * the main toolbar: Excalidraw's own lavender-grey with a white edge looked off on the desk.
+ * (Excalidraw marks only its dark theme, `theme--dark`; the light theme has no class.)
+ */
+.thanodi-whiteboard {
+  --board-button: var(--card);
+  --board-button-hover: var(--muted);
+}
+
+.thanodi-whiteboard .excalidraw:not(.theme--dark) .zoom-button,
+.thanodi-whiteboard .excalidraw:not(.theme--dark) .undo-redo-buttons button,
+.thanodi-whiteboard .excalidraw:not(.theme--dark) .main-menu-trigger,
+.thanodi-whiteboard .excalidraw:not(.theme--dark) .help-icon {
+  background-color: var(--board-button) !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.thanodi-whiteboard .excalidraw:not(.theme--dark) .zoom-button:hover,
+.thanodi-whiteboard .excalidraw:not(.theme--dark) .undo-redo-buttons button:hover,
+.thanodi-whiteboard .excalidraw:not(.theme--dark) .main-menu-trigger:hover,
+.thanodi-whiteboard .excalidraw:not(.theme--dark) .help-icon:hover {
+  background-color: var(--board-button-hover) !important;
+}
+
+.thanodi-whiteboard .excalidraw:not(.theme--dark) .zoom-actions,
+.thanodi-whiteboard .excalidraw:not(.theme--dark) .undo-redo-buttons,
+.thanodi-whiteboard .excalidraw:not(.theme--dark) .main-menu-trigger,
+.thanodi-whiteboard .excalidraw:not(.theme--dark) .help-icon {
+  border-radius: var(--border-radius-lg);
+  /* The main toolbar's own shadow. */
+  box-shadow: var(--shadow-island) !important;
+  background: transparent;
+}
+
+/* "Scroll back to content" shows whenever the drawing is off-screen, as on any empty page of a
+ * section: only an Endless section, with no pages to go to, keeps it. */
+.thanodi-whiteboard:not([data-endless]) .scroll-back-to-content {
+  display: none;
+}
+
+/*
+ * Phones (Excalidraw's phone layout, also a phone on its side): its bottom bar was one white strip
+ * across the board. Here the strip lets the board show through and lets taps through to it, and its
+ * buttons are separate small chips: the menu and the style palette (Excalidraw's "Edit") together on
+ * the left, then Duplicate and Delete while something is selected, and undo and redo together on the
+ * right. The palette's panel, which opens in the same place, keeps a card of its own.
+ */
+.thanodi-whiteboard .App-bottom-bar > .Island {
+  background: transparent !important;
+  box-shadow: none !important;
+  pointer-events: none;
+}
+
+.thanodi-whiteboard .App-bottom-bar .App-mobile-menu {
+  pointer-events: auto;
+  margin-bottom: 0.5rem;
+  border-radius: var(--border-radius-lg);
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+}
+
+.thanodi-whiteboard .App-bottom-bar .App-toolbar {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  pointer-events: none;
+}
+
+.thanodi-whiteboard .App-bottom-bar .App-toolbar-content {
+  justify-content: flex-start;
+  gap: 0.375rem;
+  pointer-events: none;
+}
+
+.thanodi-whiteboard .App-bottom-bar .App-toolbar-content > button,
+.thanodi-whiteboard .App-bottom-bar .App-toolbar-content > div {
+  pointer-events: auto;
+  border-radius: var(--border-radius-lg);
+  background-color: var(--island-bg-color) !important;
+  box-shadow: var(--shadow-island) !important;
+}
+
+/* Undo and redo: one pill, on the right. */
+.thanodi-whiteboard .App-bottom-bar .App-toolbar-content > div {
+  display: flex;
+  margin-left: auto;
+}
+
+/*
+ * Phones: Excalidraw's tool bar along the top of the board, smaller and thinner (28px buttons with
+ * 14px icons, tighter gaps), so all of it fits a phone's board, iPhone SE included, either way up.
+ * The lock and hand buttons on the right match.
+ */
+.thanodi-whiteboard .App-toolbar--mobile,
+.thanodi-whiteboard .mobile-misc-tools-container {
+  --default-button-size: 1.75rem;
+  --default-icon-size: 0.875rem;
+  --lg-button-size: 1.75rem;
+  --lg-icon-size: 0.875rem;
+}
+
+/* Excalidraw sizes the tools on narrow screens with fixed sizes of its own: these win over them. */
+.thanodi-whiteboard .App-toolbar--mobile .ToolIcon .ToolIcon__icon,
+.thanodi-whiteboard .mobile-misc-tools-container .ToolIcon .ToolIcon__icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.thanodi-whiteboard .App-toolbar--mobile .ToolIcon .ToolIcon__icon svg,
+.thanodi-whiteboard .mobile-misc-tools-container .ToolIcon .ToolIcon__icon svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.thanodi-whiteboard .App-toolbar--mobile {
+  padding: 3px;
+}
+
+.thanodi-whiteboard .App-toolbar--mobile .Stack_horizontal {
+  gap: 2px;
+}
+
+.thanodi-whiteboard .App-toolbar--mobile .App-toolbar__extra-tools-trigger {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.thanodi-whiteboard .App-toolbar--mobile .App-toolbar__divider {
+  height: 1.25rem;
+  margin: 0 2px;
+}
+
+/* The narrowest phones (iPhone SE upright): a little smaller again, so the bar keeps a margin. */
+@media (max-width: 379px) {
+  .thanodi-whiteboard .App-toolbar--mobile .ToolIcon .ToolIcon__icon,
+  .thanodi-whiteboard .App-toolbar--mobile .App-toolbar__extra-tools-trigger {
+    width: 1.625rem;
+    height: 1.625rem;
+  }
+}
+
+/* The oldest, narrowest phones (320px wide, the first iPhone SE): smaller still, to fit at all. */
+@media (max-width: 339px) {
+  .thanodi-whiteboard .App-toolbar--mobile .ToolIcon .ToolIcon__icon,
+  .thanodi-whiteboard .App-toolbar--mobile .App-toolbar__extra-tools-trigger {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
 }
