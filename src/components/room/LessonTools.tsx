@@ -14,6 +14,8 @@ type LessonToolsProps = {
   whiteboard: ReactNode;
   chat: ReactNode;
   goal?: string;
+  /** Its size in the room, which depends on the layout (LessonRoom). */
+  className?: string;
 };
 
 // TODO(spec): lesson notes aren't designed; v1 shows the lesson goal and private notes kept on this device.
@@ -21,18 +23,18 @@ function LessonNotes({ goal }: { goal?: string }) {
   const id = useId();
   const [notes, setNotes] = useState("");
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4">
+    <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 phone-land:gap-2 phone-land:p-3">
       {goal ? (
         <section>
           <h2 className="text-xs font-semibold text-muted-foreground">Lesson goal</h2>
-          <p className="mt-1 text-sm font-semibold text-foreground">{goal}</p>
+          <p className="mt-1 text-sm font-semibold text-foreground phone-land:text-xs">{goal}</p>
         </section>
       ) : null}
-      <p className="text-sm text-text-secondary">
+      <p className="text-sm text-text-secondary phone-land:text-xs">
         The whiteboard is saved to your lesson notes. You’ll find it with the summary after class.
       </p>
       <div className="flex flex-1 flex-col gap-1.5">
-        <label htmlFor={`${id}-notes`} className="text-[13px] font-semibold text-foreground">
+        <label htmlFor={`${id}-notes`} className="text-[13px] font-semibold text-foreground phone-land:text-xs">
           My notes
         </label>
         <Textarea
@@ -40,7 +42,7 @@ function LessonNotes({ goal }: { goal?: string }) {
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           placeholder="Anything you want to remember"
-          className="min-h-32 flex-1"
+          className="min-h-32 flex-1 phone-land:min-h-20 phone-land:text-xs"
         />
         <p className="text-xs text-muted-foreground">Only you can see these.</p>
       </div>
@@ -48,7 +50,7 @@ function LessonNotes({ goal }: { goal?: string }) {
   );
 }
 
-export function LessonTools({ tab, onTabChange, unread, whiteboard, chat, goal }: LessonToolsProps) {
+export function LessonTools({ tab, onTabChange, unread, whiteboard, chat, goal, className }: LessonToolsProps) {
   const tabs: { value: ToolsTab; label: ReactNode }[] = [
     { value: "whiteboard", label: "Whiteboard" },
     {
@@ -76,11 +78,16 @@ export function LessonTools({ tab, onTabChange, unread, whiteboard, chat, goal }
     },
   ];
 
+  // One size for every tab, whatever is in it; a long chat scrolls inside. Its size in the room comes
+  // from `className`.
   return (
     <Tabs.Root
       value={tab}
       onValueChange={(value) => onTabChange(value as ToolsTab)}
-      className="flex min-h-0 flex-1 flex-col gap-3 sm:min-h-[480px] sm:flex-[1_1_420px] xl:flex-[1_1_40%] sm:gap-0 sm:overflow-hidden sm:rounded-2xl sm:bg-card sm:text-card-foreground"
+      className={cn(
+        "flex min-h-0 flex-col gap-3 sm:gap-0 sm:overflow-hidden sm:rounded-2xl sm:bg-card sm:text-card-foreground",
+        className,
+      )}
     >
       <Tabs.List
         aria-label="Lesson tools"
@@ -91,7 +98,7 @@ export function LessonTools({ tab, onTabChange, unread, whiteboard, chat, goal }
             key={item.value}
             value={item.value}
             className={cn(
-              "h-11 flex-1 rounded-lg px-3 text-sm font-semibold text-room-text sm:h-10 sm:text-muted-foreground",
+              "h-9 flex-1 rounded-lg px-3 text-sm font-semibold text-room-text sm:h-10 sm:text-muted-foreground phone-land:h-8 phone-land:text-xs",
               "data-active:bg-brand-sky data-active:text-brand-sky-foreground sm:data-active:bg-card sm:data-active:text-foreground sm:data-active:shadow-[0_1px_2px_color-mix(in_srgb,var(--foreground)_15%,transparent)]",
             )}
           >
