@@ -4,6 +4,25 @@
 
 /* Light mode only in v1: dark: styles apply under a .dark class, never from the OS setting. */
 @custom-variant dark (&:is(.dark *));
+/* Lesson room: video and tools side by side only on wide, landscape windows (see LessonRoom). */
+@custom-variant room-wide (@media (width >= 80rem) and (min-aspect-ratio: 5/4));
+/* Board focus: the call tiles float over the board only when the window is wide enough for the
+   page to leave room beside them (1312px: an A4 landscape page at 100% just clears them). */
+@custom-variant board-roomy (@media (width >= 82rem));
+/* A phone on its side (landscape, under 480px tall): the room uses the phone's header and
+   controls, and board focus puts the call beside the board (see LessonRoom). */
+@custom-variant phone-land (@media (height < 30rem) and (orientation: landscape));
+/* Board focus with the call tiles stacked in a column beside the board: wide, short windows below
+   1312px (at least 1024px and 3:2, like a Nest Hub), and phones on their side. Other windows have
+   them above the tabs. */
+@custom-variant board-side {
+  @media (64rem <= width < 82rem) and (min-aspect-ratio: 3/2) {
+    @slot;
+  }
+  @media (height < 30rem) and (orientation: landscape) {
+    @slot;
+  }
+}
 
 :root {
   --radius: 0.75rem;
