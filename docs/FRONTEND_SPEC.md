@@ -412,7 +412,6 @@ The minimum tap target is **44×44px** everywhere.
 | Mic / muted | `Mic` / `MicOff` |
 | Camera off | `VideoOff` |
 | Share screen | `MonitorUp` |
-| AI helper | `Sparkles` |
 | Leave | `PhoneOff` |
 | Rating | `Star` (filled `#E8A33D`) |
 | Verified tick | `Check` |
@@ -886,13 +885,13 @@ it must feel fast, clear and calm.
 │ ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒   │ │  x² − 5x + 6 = 0 …                 │ │
 │ [🎤 Ms. Kagiso Molefe]      [▮▮▮ Good connection]│ └───────────────────────────────────┘ │
 ├──────────────────────────────────────────────┴───────────────────────────────────────┤
-│   [🎤]  [📹]  [〰 Voice only]  [Share screen]  [✨ Ask AI helper]  [Chat]  [Leave]    │
+│   [🎤]  [📹]  [〰 Voice only]  [Share screen]  [Layout]  [Chat]  [Leave]              │
 └──────────────────────────────────────────────────────────────────────────────────────┘
    video column: flex 999 1 560px, min-height 560     tools column: flex 1 1 40%, light
 ```
 
-**Your layout** (the **Layout** button in the call controls; on phones, the round button next to the
-timer in the header; `LayoutPicker`, `src/lib/roomLayout.ts`). A popover titled "Layout" ("Only your
+**Your layout** (the **Layout** button in the call controls, on phones too, where it's a square
+button in the bottom row; `LayoutPicker`, `src/lib/roomLayout.ts`). A popover titled "Layout" ("Only your
 screen changes.") offers three, each with a small picture of the room. It's each person's own choice,
 kept in this browser (`thanodi:room-layout`); the other person's room doesn't change.
 - **Side by side only where it really is** (a wide, landscape window, the `room-wide` variant:
@@ -987,7 +986,7 @@ closes it.
   768×1024 either way up, iPad Air 820×1180) fit without scrolling.
 - **Header below ~1000px:** the title keeps at least 12rem; the live badge, quality switch and data
   note drop to a second row instead of squeezing it to "Ma…".
-- **Controls below 1024px:** Share screen, Ask AI helper and Chat show only their icon (the label
+- **Controls below 1024px:** Share screen, Layout and Chat show only their icon (the label
   stays for screen readers and as a tooltip), so the controls fit one row on a tablet.
 - Whiteboard, chat and notes are always the same size; a long chat scrolls inside.
 
@@ -1002,7 +1001,7 @@ flowchart TD
   Tools --> WB["Whiteboard (Excalidraw, dynamic import)"]
   Tools --> Chat["LessonChat"]
   Tools --> Notes["LessonNotes"]
-  Room --> Controls["CallControls<br/>Mic · Camera/Voice-only · Share screen · AI helper · Chat · Leave"]
+  Room --> Controls["CallControls<br/>Mic · Camera/Voice-only · Share screen · Layout · Chat · Leave"]
 ```
 
 **Header:**
@@ -1016,10 +1015,10 @@ flowchart TD
 
     | Selection | Note |
     | --- | --- |
-    | HD | "HD video · est. up to 3.2 GB per hour" |
-    | Auto | "Auto quality · est. up to 1.4 GB per hour" |
-    | Data saver | "Data saver · est. up to 420 MB per hour" |
-    | Voice only | "Voice only · est. 55 MB per hour" |
+    | HD | "HD video · up to 3.2 GB per hour" |
+    | Auto | "Auto quality · up to 1.4 GB per hour" |
+    | Data saver | "Data saver · up to 420 MB per hour" |
+    | Voice only | "Voice only · about 55 MB per hour" |
 
     These figures are **estimates** and live in a config constant (`DATA_ESTIMATES` in
     `src/config/room.ts`). They're upper bounds for both ways together, as a data plan counts them,
@@ -1029,8 +1028,17 @@ flowchart TD
   - The mic uses LiveKit's speech setting (24 kbps), not its default music setting (48 kbps): about
     half the audio data in every mode, and voices stay clear.
   - While video is arriving, the note also says the size you're receiving now, as YouTube does:
-    "Auto quality · 480p now · est. up to 1.4 GB per hour". It's read from the other person's video
+    "Auto quality · 480p now · up to 1.4 GB per hour". It's read from the other person's video
     every 2 seconds and rounded to the nearest ladder level.
+  - **Phones** (under 640px, and phones on their side) have no room for the segmented control or the
+    note, so the header shows a **quality chip** after the timer instead (`QualityChip`): a 28px pill
+    on `--room-control` reading "Auto ▾", "HD ▾", "Data saver ▾" or "Voice only ▾" ("Saver" and
+    "Voice" under 380px wide, so the title keeps more room; `aria-label` "Video quality: …"). It opens
+    a menu titled "Video quality" with HD, Auto and Data saver, each with its estimate under it
+    ("up to 1.4 GB per hour") and a tick on the one in use, in a 160px menu (the tick sits beside the name, so the estimate runs under it). Below them, only what
+    changes: the size arriving now ("Receiving 360p now"; hidden until video arrives).
+    Picking one closes the menu. In voice only nothing is ticked, the note says "Voice only is on:
+    picking a quality turns video back on.", and picking one does.
   - **Each mode is a ceiling on one quality ladder** (`QUALITY_LADDER`: 1080p, 720p, 480p, 360p,
     240p). Below its ceiling, video slides down when the connection drops and back up when it
     recovers. Your mode caps both what you send and what you receive.
@@ -1062,7 +1070,7 @@ flowchart TD
   label "Speaking"; the other shows "Listening".
 - Text below: **"Voice-only mode"** and "Video is paused to save data. The whiteboard and chat keep
   working. Turn your camera back on any time."
-- Switching to voice only also shows the quality data note "Voice only · est. 55 MB per hour".
+- Switching to voice only also shows the quality data note "Voice only · about 55 MB per hour".
 - Choosing any quality option turns video back on.
 - **Screen sharing:** the other person's shared screen fills the stage, never cropped, with the tag
   "Ms. Molefe is sharing their screen" top left. Their camera moves to a small tile above your self
@@ -1098,9 +1106,21 @@ flowchart TD
     fill style, stroke width and style (solid, dashed, dotted), sloppiness, edges, arrowheads and
     arrow type (straight, curved, elbow), font and alignment for text, opacity, layers, align and
     distribute, duplicate, delete, group, link and lock.
-  - **Menu** (☰): open a saved board, save to a file, export (PNG, SVG, clipboard), **Library**, find on
-    canvas, clear the board, dark theme, and canvas background. (Graph paper is no longer a switch
-    here: each section has its paper, below.)
+  - **Menu** (☰): **Open file…** (Ctrl+O; opens a PDF, a photo or a saved board in a **new
+    section**, below, instead of Excalidraw's Open, which replaced the board), **Save board** (the section you're
+    in as a `.excalidraw` file, downloaded straight away, to open again in a later lesson; renamed so
+    it isn't taken for the PDF), **Export section…** (Ctrl+Shift+E; the Export dialog, below, instead of Excalidraw's
+    Export image), **Documents**, **Assets**, find on canvas, **Reset the canvas**, dark theme, and
+    canvas background. (Graph paper is no longer a switch here: each section has its paper, below.)
+    **Reset the canvas** asks first in the app's own dialog (Excalidraw's didn't match the theme):
+    "Reset the canvas?" / "Everything drawn in “Maths Paper 2, Nov 2024” is deleted for both of you
+    (left out for a private section). Uploaded pages stay, and Undo brings it back." with **Cancel**
+    and **Reset canvas** (destructive). It clears only the section you're on and keeps its uploaded
+    pages, its page count, size and paper; Excalidraw's own also deleted the uploaded pages. Hidden
+    for a student whose board is locked or hidden, and taken out of Excalidraw's command palette.
+    On every screen, a click or tap anywhere outside the menu closes it, as ☰ again does
+    (Excalidraw's own stayed open on a click on the board with Select). A tap on the board only
+    closes it: the pen doesn't leave a dot.
   - **Footer:** zoom out, zoom level, zoom in, undo and redo on the left; on the right, a small
     white pill, the ? button's height, with a cloud-and-tick icon and "Saved to lesson notes" (a
     spinner and "Saving…" while saving), then **?**, which opens Help (keyboard shortcuts) and isn't
@@ -1110,10 +1130,13 @@ flowchart TD
     below and always fits on screen. (Excalidraw's own fitting assumes the board starts at the top
     of the page; with ours lower down, the menu ran off the bottom and scrolled the board out of
     place.) The board can't be scrolled inside its card (`overflow: clip`).
-  - **Library** (in the menu) opens Excalidraw's side panel on its Library tab: your own shapes,
-    and "Browse libraries" for community libraries. **Find on canvas** (also Ctrl+F) opens the same
-    panel on its Search tab. Excalidraw's separate Library button is hidden: the menu has it.
-  - **Pinning the panel:** its pin button keeps it beside the board, for people who use the library
+  - **The side panel** has three tabs, icons only (named in their tooltips and for screen readers):
+    **Find on canvas**, **Assets** and **Documents** (Stage 5d.2, below). **Assets** is Excalidraw's
+    Library, renamed so it isn't confused with the student's Library page: your own shapes, and
+    "Browse libraries" for community ones. The menu's **Documents** and **Assets** open the panel on
+    that tab; **Find on canvas** (also Ctrl+F) on its Search tab. Excalidraw's separate Library
+    button is hidden: the menu has it.
+  - **Pinning the panel:** its pin button keeps it beside the board, for people who use the panel
     a lot, with no extra buttons on the board. It can be pinned when the board is wider than 900 px
     (`PIN_PANEL_FROM_PX`; Excalidraw's own 1229 px would rule out most laptops inside the lesson
     card). The pin is remembered in this browser (`thanodi:whiteboard-pinned-panel`): next lesson
@@ -1170,7 +1193,7 @@ flowchart TD
     the end of the bar, with one empty page, and you go to it.
   - **⋯** on the current section: **Rename** (or double-click the tab; up to 40 characters), **Add
     page**, **Paper ›** (shows the current one, "Graph, medium"; a submenu of Blank / Lined / Graph
-    and, unless blank, Small / Medium / Large with their sizes in px) and **Delete section**. Deleting a section with anything in it asks first ("Everything in
+    and, unless blank, Small / Medium / Large with their sizes in px), **Export…** (below) and **Delete section**. Deleting a section with anything in it asks first ("Everything in
     this section, on all its pages, is deleted for both of you. You'll have 10 seconds to undo it.").
     Ctrl+Z can't bring a section back, so a toast ("“Question 2” deleted") has an **Undo** button for
     10 seconds. The last section can't be deleted. After deleting, you see the section before it.
@@ -1182,8 +1205,8 @@ flowchart TD
   - **Undo is per visit:** Ctrl+Z works as usual in the section you're in, and starts afresh when you
     go to another section (Excalidraw's undo can't follow elements swapped in and out). Excalidraw's
     Undo button is refreshed then (clearing its history doesn't tell it).
-  - **Open, Save, Export image, Reset the canvas and Find on canvas** work on the section you're in.
-    Exports that stop at the page edge, and a whole-lesson PDF, come in Stage 5c.5.
+  - **Save board, Reset the canvas and Find on canvas** work on the section you're in; Open file
+    adds a section.
   - Not yet: small section previews in the bar.
 - **The board's floating buttons** (☰ menu, zoom, undo and redo, ?) are white, without a border, with
   a soft shadow, like the main toolbar (Excalidraw's own lavender-grey looked washed out on the
@@ -1221,8 +1244,9 @@ flowchart TD
     doesn't forget them. They're kept in the tutor's tab through a reload (`sessionStorage`,
     `thanodi:board-controls:<lesson id>`).
   - **Locked:** the student's board is in Excalidraw's view mode (look, scroll, zoom; no toolbar),
-    with a pill at the top, "Ms. Molefe has locked the board" (`Lock`). The section bar loses + and
-    the section's ⋯, pages lose + Add page and their ⋯; sections can still be visited.
+    with a pill at the top, "Ms. Molefe has locked the board" (`Lock`). The section bar loses +, the
+    section's ⋯ keeps only **Export…**, pages lose + Add page and their ⋯; sections can still be
+    visited.
   - **Hidden:** the student's board and section bar are covered (`--muted`, a crossed-out eye, "Ms.
     Molefe has hidden the board for a moment", "It'll be back when they show it again."), under
     the call tiles floating on the board. What was there is covered, not erased.
@@ -1236,6 +1260,125 @@ flowchart TD
     where they are and the bar says "Ms. Molefe is preparing a page" (`PencilLine`; "Preparing…" on
     phones). Making a shared section private takes it off the student's board until it's shown.
     The last section the student has can't be made private or deleted.
+- **Export** (Stage 5c.5; `src/lib/boardExport.ts`, tested; `exportBoard.ts`, `ExportDialog`):
+  - **A section's ⋯ → Export…** (or ☰ → Export section…, or Ctrl+Shift+E, which Excalidraw used for
+    Export image) opens **Export "Quadratic equations"** (an Endless section's adds "Everything drawn in
+    this section, with a small margin."). Three groups of compact tiles, each with a small heading:
+    - **Pages** (sections with more than one page): **All n** (the default), **This page (2)**, or
+      **Choose…**, which shows a tick per page (the page you're on ticked to start).
+    - **As:** **PDF** (default; "One PDF page for each page. A4 pages print at real A4."), **PNG
+      image** (one page: a PNG file; several: "An image for each page, together in one zip file",
+      "Quadratic equations - Page 2.png" and so on, stored as they are since PNGs are already
+      compressed), or **Copy image** ("Paste it into WhatsApp Web, a document or the chat"; only
+      where the browser can put an image on the clipboard, which holds one image, so several pages
+      come one under another on the desk's grey; a toast says "Copied").
+    - **Background** (not on blank paper): **With graph paper** or **With lined paper** (the
+      default), or **Plain white**.
+    - The button says what it does: "Download PDF", "Download PNG", "Download 3 PNGs (zip)", "Copy
+      pages 1–2"; it shows a spinner while working, and the dialog closes when it's done. If it fails it stays open with a
+      message (for Copy: "Try Download PNG instead").
+    - On phones the tiles wrap onto a second line; the dialog scrolls when it's taller than the screen.
+  - **Sizes:** A4 pages become real A4 (841.89 × 595.28 pt), so they print properly; square and custom
+    pages keep their size at the same scale, so writing is the same size on every page. An Endless
+    section is one page fitted to its drawing, with a 32 px margin (an empty one is an A4 landscape
+    page). Images are 2 pixels per board pixel, less for something very big (within 8192 px a side
+    and 16 million pixels, Safari's limits).
+  - **Stops at the page edge,** as the board does: each page is Excalidraw's own export of a frame the
+    page's size, so anything past its edge is cut off. Paper is drawn under the drawing in the
+    board's colours (graph paper's dashed squares and bolder line every 5, lined paper's lines and red
+    margin), always light, even in the dark theme.
+  - **Names:** "Mathematics · Quadratics, part 2 - Quadratic equations.pdf" (or .png, .zip); some
+    pages add "- Page 2" or "- Pages 1, 3 and 4". The PDF's title matches.
+  - The PDF is made with **pdf-lib** and the zip with **fflate**, each loaded only when needed.
+  - No whole-lesson PDF (dropped 5 Dec 2026): export each section instead.
+  - A document's pages (below) are part of each page, so exporting gives the paper with the working
+    on it, to send to a parent as a marked paper.
+- **Uploads: past papers, worksheets and photos** (Stage 5d.1; `src/lib/boardDocuments.ts`, tested;
+  `boardUploads.ts`, `PagePickerDialog`). Both people can upload; a locked or hidden student can't.
+  - **Where:** in the + panel, under the Add button, "or" and an outline **Upload PDF or photo**
+    button (`Upload` icon), with "A past paper or a photo of a worksheet opens in its own section, to
+    write on." under it. With the tutor's **Private** ticked it reads **Upload private PDF or photo**.
+    A PDF or a saved board **dropped on the board** opens the same way (private if you're in a private
+    section); a photo dropped on the board, or added with Excalidraw's image tool, still goes on the
+    page you're on.
+  - **Each upload opens in a new section,** at the end of the bar, named after the file without its
+    extension ("Maths Paper 2, Nov 2024"; underscores become spaces), and you go to it; the student
+    follows as usual. Nothing on the board is replaced. Its paper is blank.
+  - **A PDF:** one board page per chosen PDF page, the section the shape of its first with its long
+    side 800 (an A4 paper is A4 portrait, 566 × 800); a page of another shape is fitted to its page,
+    centred. A toast says "Opening “Maths Paper 2, Nov 2024”…", then "page 2 of 12" as the pages are
+    drawn; the first shows as soon as it's ready. A damaged or password-protected PDF: "Couldn't open
+    “…”. It may be damaged or protected with a password."
+  - **Choose pages** (any PDF of more than one page; a one-page PDF opens straight away;
+    `PagePickerDialog`): "“Maths Paper 2, Nov 2024” has 12 pages. Tap a page to leave it out or bring
+    it back."
+    - The dialog is up to 896px wide (from 1024px) and at most 44rem (704px) tall; on a screen 56rem
+      (896px) tall or more it grows with the screen, 6rem from the top and bottom, up to 58rem (928px).
+      The pages scroll inside it, with no scrollbar showing.
+    - A grid of page previews (3 across on phones, 4 from 640px, 5 from 768px, 6 from 1024px), each with its number
+      under it and a round tick in its corner. All are ticked to start, the first 50 of a longer PDF
+      (a section's limit). An unticked page is paler, with an empty circle. Tap a page to tick or untick it.
+    - A **Pages** box shows the ticked pages ("1-3, 7") and takes typed ones the same way (numbers
+      and ranges, by commas or spaces); **Select all** and **Clear** beside it.
+    - The previews are drawn on this device (no data), about 120px wide, only as they scroll near
+      the screen, one at a time; a PDF of 60 pages or more drops those scrolled away, so a 300-page
+      pack never holds more than a screenful. Until drawn, a page shows its number on a white sheet.
+    - Under the grid: "4 of 55 pages", "Tick the pages to open.", "A section holds up to 50 pages:
+      leave out 5.", or "Type pages from 1 to 55, like 1-3, 7." for a typing mistake (in red).
+    - **Cancel**, and **Open all 12 pages** / **Open 3 pages** (off with none ticked, or over 50).
+  - **Only the chosen pages are sent:** for some of a PDF's pages, a smaller PDF of just those is
+    made (pdf-lib) and sent instead (3 pages of a 15 MB pack might be under 1 MB); if that fails, the
+    whole PDF goes. What's sent can be up to 20 MB ("The pages come to 34 MB, and up to 20 MB can be
+    shared. Choose fewer pages."); a PDF up to 100 MB can be opened to choose from.
+  - **A photo:** a one-page section the photo's shape (long side 800; its short side at least 300),
+    the photo shrunk to at most 1600 px on its long side, as a JPEG, before it's sent.
+  - **The page's background:** each page's picture is an image locked under the drawing, so it can't
+    be selected, moved or rubbed out (Select all and the eraser pass over it); if someone uses
+    Excalidraw's Unlock all, it's locked again. Both people write over it with the normal tools. It
+    stays light in the dark theme. Deleting a page takes its picture with it.
+  - **Sending:** a photo goes to the other person as a board image, as before. A PDF goes once, as a
+    file over the call (LiveKit's `sendFile`, topic `board-document`), when its pages are first in a
+    section the other person may see, and again to someone joining; each side draws its pages itself
+    with **pdf.js** (legacy build, for older phones; loaded only when a PDF is opened) at twice the
+    board's size, so writing over them stays sharp. A page's picture has the same id on both boards
+    (`pdf-<document>-<page>`), so it's never sent as an image. Until the PDF arrives, a page shows
+    Excalidraw's image placeholder.
+  - **Private:** the tutor's private upload stays on the tutor's board, PDF included, until **Show
+    to Neo**, which sends the section, its pages and the PDF.
+  - **Open file** (☰, Ctrl+O, or a `.excalidraw` file dropped on the board) opens a saved
+    board in a new section: as it was saved by Save board (its name, pages, size and paper are
+    written into the file, `thanodiSection`), or an Endless section named after the file for one
+    saved elsewhere. Its elements get new ids (labels, arrows and frames stay joined), so the same
+    file opened twice makes two separate sections; a saved document's page pictures come back as
+    ordinary images.
+  - Until there's a backend, the PDFs on the board live only in the lesson (if both people leave,
+    the board starts again); Documents, below, keeps your uploads to open again.
+  - Later, with the backend: **Add to lesson notes**, and attach the PDF to the after-class report.
+- **Documents** (Stage 5d.2; ☰ → Documents, or the panel's third tab; `DocumentsPanel`): the PDFs and
+  photos you can bring onto the board, newest first.
+  - **The tutor's:** their lesson uploads and their Resources ("My resources").
+  - **The student's:** their own lesson uploads and the files their tutors shared with them (the
+    Library's "From tutors": "From Ms. Kagiso Molefe · 20 questions with answers").
+  - **Each entry:** a preview of the first page (44×56, on white), the name (two lines at most), "3
+    pages · 20 Oct" ("Photo" for a photo; the year only when it isn't this year's, in Botswana
+    time), and where it's from ("My resources", "Uploaded on this device", or the tutor's line).
+  - **Search documents** at the top: every word typed, in any order, in the name or that line,
+    ignoring case and accents. "No documents match “zzz”" when nothing does; with nothing at all, "No
+    documents yet: PDFs and photos you upload in lessons appear here, ready to open again."
+  - **Tapping one** opens it in a new section, as an upload: a PDF of more than one page asks which
+    pages. It opens private when you're in a private section (as a dropped file does). The panel
+    closes, unless it's pinned. A student's board that's locked or hidden can't open them ("Documents
+    open once your tutor unlocks the board.").
+  - **Your uploads** (Open file, + → Upload, or a dropped file; PDFs and photos, not saved boards)
+    are kept in this browser (IndexedDB, `thanodi-documents`), per person: the file as it was
+    uploaded, so its pages can be chosen again, with its first page's preview and page count. The
+    same file again (same name and size) is kept once; past 40 the oldest go. A bin (shown when you
+    point at the entry on a computer, always on touch) takes one out ("Removed “Worksheet photo” from
+    Documents. Sections it’s open in keep it." with **Undo**).
+  - **Until there's a backend:** uploads stay on the device they were made on, and the library's
+    documents open sample files (`public/samples`, made by `scripts/make-sample-documents.mjs`);
+    documents with no sample file aren't listed. With the backend, uploads are stored with the lesson
+    and every document has a file.
 - **Paper** belongs to the section (`paper` and `density` on its record), so both people see the
   same, and either can change it; all its pages use it. New sections, and the lesson's first
   section, are on medium graph paper until you pick another.
@@ -1353,26 +1496,30 @@ flowchart TD
 | --- | --- | --- |
 | Mic | 52×52 square | `aria-label` "Mute microphone" / "Unmute microphone". Muted = `--destructive` background. |
 | Camera | 52×52 square | Your camera only: `aria-label` "Turn camera off" / "Turn camera on" (`Video` / `VideoOff`). Off = `--destructive` background. The other person's video keeps coming; your tile shows a person silhouette (`User`), as it does while a camera is starting. Disabled in voice only (the camera is already off; its tooltip says to turn voice only off). |
-| Voice only | 52px tall, with label (`AudioLines`) | A toggle (`aria-pressed`): pauses video both ways to save data, camera included (the voice-only stage). On = `--brand-sky` background. |
-| Share screen | 52px tall | Opens the browser's picker and shares the chosen tab, window or screen; reads "Stop sharing" (in `--brand-sky`) while sharing. Hidden where the browser can't share (most phones) |
-| Ask AI helper | 52px tall | Opens a side sheet with the study helper (section 7.6) |
+| Voice only | 52px tall, with label (`AudioLines`) | A toggle (`aria-pressed`): pauses video both ways to save data, camera included (the voice-only stage). On = `--brand-sky` background. On phones only its icon (`aria-label` "Voice only"). |
+| Share screen | 52px tall | Opens the browser's picker and shares the chosen tab, window or screen; reads "Stop sharing" (in `--brand-sky`) while sharing. Hidden where the browser can't share (phone browsers); shown in the phone row too when it can, as in a narrow computer window. |
 | Layout | 52px tall, icon only below 1024px | Opens the Layout popover (side by side, board focus, video focus) |
-| Whiteboard | 52px tall (`Presentation`), video focus only | A toggle (`aria-pressed`, `--brand-sky` while open): opens the whiteboard and chat on the Whiteboard tab (leaving video fullscreen), or closes them. On phones a button between voice only and leave, with the number of new messages, since phones have no Chat button; voice only is then an icon, so the row fits a 320px phone. |
+| Whiteboard | 52px tall (`Presentation`), video focus only | A toggle (`aria-pressed`, `--brand-sky` while open): opens the whiteboard and chat on the Whiteboard tab (leaving video fullscreen), or closes them. On phones a button after voice only (and Share screen), with the number of new messages, since phones have no Chat button. |
 | Chat | 52px tall | Switches the tools tab to Chat (leaving fullscreen; in video focus, opening the side drawer). The number of new messages on its corner. |
 
-On phones the controls are a row of 56px square buttons with rounded corners (16px, like the larger
-screens' row; 48px with 20px icons below 380px wide, like an iPhone SE, so the board keeps more of the screen): mic, camera, voice only (a wide button with its label, or
-only its icon in video focus), Whiteboard in video focus, leave.
+On phones the controls are one row of square, icon-only buttons with rounded corners (like the
+larger screens' row): **mic, camera, voice only, Share screen (only where the browser can share),
+Whiteboard (video focus), Layout, leave** (decided 6 Dec 2026, Stage 5c.6). They share the row
+evenly, up to 56px with 24px icons (48px with 20px icons below 380px wide, like an iPhone SE).
+With five buttons they're 16px apart (8px below 360px); with six or seven, 8px (6px below 360px)
+with 20px icons, so they always fit on one line: six are 55px on a 393px phone and 44px on a 320px
+one; seven, in a 320px computer window that can share, 37px. Layout used to sit in the phone header;
+it moved here so the header has room for the quality chip.
 
-Share screen, Ask AI helper, Layout, Whiteboard and Chat show only their icon below 1024px, and in
+Share screen, Layout, Whiteboard and Chat show only their icon below 1024px, and in
 video focus (with Whiteboard in the row too) below 1280px, so the row stays on one line from an
 iPad mini (744px) up; the buttons are 12px apart, 8px below 768px (an iPad mini). On phones they sit together in the centre, 16px apart (8px below 360px).
 | Leave lesson | Destructive, 52px tall | Opens a confirm dialog that says what leaving will do, then goes to the role's lesson page. For the tutor it goes to the after-class report once the lesson has started. Before the booked end time, leaving never ends the lesson: either person can rejoin, and whoever stays keeps the call. After the end time, the last person to leave ends it (decided 5 Dec 2026). Demo mode without LiveKit keeps the original rule: the tutor leaving ends the lesson. |
 
 **A phone on its side** (landscape, under 480px tall: the `phone-land` variant). The room is a grid:
-the phone header across the top on one line (title, then who and what, the timer, Layout), the room
-below it, and the phone's call controls in a **rail down the right** (mic, camera, voice only as an
-icon, leave, and Whiteboard in video focus; 48px buttons), so the board keeps the phone's
+the phone header across the top on one line (title, then who and what, the timer, the quality
+chip), the room below it, and the phone's call controls in a **rail down the right** (the same
+buttons as the phone row: 48px, or 44px when there are six or more), so the board keeps the phone's
 height. Board focus puts the call tiles stacked in a column beside the board (`board-side`); fullscreen video keeps the rail beside it; the
 fullscreen whiteboard's floating tiles are phone-sized (128px wide). The board's 320px minimum
 height doesn't apply. It's tighter all round, with 12px kept at the bottom so nothing touches the
@@ -1388,12 +1535,18 @@ along the top of the board is smaller and thinner there too: 28px buttons with 1
 gaps (341×34px instead of 445×44px), 26px on phones under 380px wide and 22px under 340px, so it
 fits inside the board on every phone either way up, iPhone SE included. The lock and hand buttons
 beside it match.
+The **☰ menu on phones** opens upwards from its button but is placed against the window, not the
+board (a small phone's board can be under 300px tall, and cut it off): above the button, over the
+call if it must be, scrolling only if the screen above the button is too short (a phone on its side).
+Only its white card shows (Excalidraw's holder for it, as wide as the board, is see-through).
+Its rows are 28px with 13px text, 4px apart, and Excalidraw's Collaborators list is left out (the
+call shows who's there). A tap anywhere outside it closes it (as on every screen, above). The style palette's panel stays inside the board and scrolls there, with 12px under its last row.
 
 **Phone layout (< 640px)**, top to bottom:
 
 ```
 ┌──────────────────────────────┐
-│ Quadratic equations  (● 24:13)│
+│ Quadratic eq…  (● 24:13)(Auto▾)│
 │ Ms. Kagiso Molefe · BGCSE …  │
 │ ┌──────────────────────────┐ │
 │ │▒▒▒▒ remote video ▒ ┌───┐ │ │  300px tall (less on short phones)
@@ -1404,7 +1557,7 @@ beside it match.
 │ ┌──────────────────────────┐ │
 │ │ whiteboard (pinch zoom)  │ │  fills remaining height
 │ └──────────────────────────┘ │
-│  (🎤)  (📹)  [Voice only] (⏻)│  56px round buttons
+│  [🎤]  [📹]  [〰]  [▥]  [⏻]  │  56px square buttons (Layout ▥)
 └──────────────────────────────┘
 ```
 
@@ -2496,7 +2649,7 @@ primitive.
 | `SavedCards`, `PaymentHistoryTable` | Payments |
 | `ThreadList`, `ChatThread`, `MessageBubble`, `AttachmentBubble`, `LessonOfferCard`, `Composer`, `SafetyNote` | Messages |
 | `QuestionCard`, `AnswerCard`, `PointsCard`, `LeaderboardTable` | Community |
-| `VideoStage`, `VoiceOnlyStage`, `SelfView`, `CallControls`, `QualitySwitch`, `LiveBadge`, `Whiteboard`, `LessonTools`, `StudyHelperSheet` | Lesson room |
+| `VideoStage`, `VoiceOnlyStage`, `SelfView`, `CallControls`, `QualitySwitch`, `LiveBadge`, `Whiteboard`, `LessonTools`, `DocumentsPanel` | Lesson room |
 | `EarningsChart` | Tutor · Earnings |
 | `ResourceRow`, `UploadResourceDialog` | Tutor · Resources |
 
