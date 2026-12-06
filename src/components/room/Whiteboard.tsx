@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
 import dynamic from "next/dynamic";
 import type { Room } from "livekit-client";
+import type { DocumentEntry } from "@/lib/boardDocuments";
 import type { WhiteboardPage } from "@/lib/types";
 
 const WhiteboardCanvas = dynamic(() => import("./WhiteboardCanvas"), {
@@ -19,6 +20,8 @@ type WhiteboardProps = {
   lessonId?: string;
   /** The lesson call, to share the board live. Undefined in demo mode. */
   room?: Room;
+  /** "Maths · Quadratic equations": exported files are named after it. */
+  title?: string;
   partnerLabel: string;
   /** The student: their board follows the tutor from page to page. */
   followsPartner: boolean;
@@ -28,6 +31,9 @@ type WhiteboardProps = {
   dock?: ReactNode;
   /** Changes with the room's layout, so the page is fitted again. */
   fitKey?: string;
+  /** You, and your library documents, for the Documents tab. */
+  viewerId?: string;
+  documents?: readonly DocumentEntry[];
 };
 
 /**
@@ -38,12 +44,15 @@ export function Whiteboard({
   board,
   lessonId,
   room,
+  title,
   partnerLabel,
   followsPartner,
   full,
   onToggleFull,
   dock,
   fitKey,
+  viewerId,
+  documents,
 }: WhiteboardProps) {
   const [saving, setSaving] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -75,11 +84,14 @@ export function Whiteboard({
         board={board}
         lessonId={lessonId}
         room={room}
+        title={title}
         partnerLabel={partnerLabel}
         followsPartner={followsPartner}
         full={full}
         onToggleFull={onToggleFull}
         fitKey={fitKey}
+        viewerId={viewerId}
+        documents={documents}
         saving={saving}
         onEdit={edited}
       />

@@ -5,6 +5,7 @@ import { cn } from "cn";
 import {
   Eye,
   EyeOff,
+  FileDown,
   FilePlus2,
   Footprints,
   Lock,
@@ -18,6 +19,7 @@ import {
   SlidersHorizontal,
   Trash2,
   Undo2,
+  Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -103,6 +105,10 @@ type SectionBarProps = {
   onDelete: (section: Section) => void;
   /** One more page at the end of the section you're in (also the + under its last page). */
   onAddPage: () => void;
+  /** + → Upload PDF or photo: opens the file picker; it opens in a new section (private: the tutor's). */
+  onUpload: (hidden: boolean) => void;
+  /** The section's ⋯ → Export…: its pages as a PDF or an image (also on a locked board). */
+  onExport: (section: Section) => void;
   /** The board is fullscreen; the last button toggles it. */
   full?: boolean;
   onToggleFull?: () => void;
@@ -136,6 +142,8 @@ export function SectionBar({
   contentCount,
   onDelete,
   onAddPage,
+  onUpload,
+  onExport,
   full = false,
   onToggleFull,
 }: SectionBarProps) {
@@ -225,6 +233,22 @@ export function SectionBar({
                   ) : null}
                 </button>
               )}
+              {here && renaming !== page.id && readOnly ? (
+                // A locked board can't be changed, but its pages can still be exported.
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={<Button variant="ghost" size="icon-xs" aria-label={`Options for ${page.name}`} />}
+                  >
+                    <MoreHorizontal aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="top" className="w-44">
+                    <DropdownMenuItem onClick={() => onExport(page)}>
+                      <FileDown aria-hidden="true" />
+                      Export…
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
               {here && renaming !== page.id && !readOnly ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger
@@ -286,6 +310,10 @@ export function SectionBar({
                         )}
                       </DropdownMenuSubContent>
                     </DropdownMenuSub>
+                    <DropdownMenuItem onClick={() => onExport(page)}>
+                      <FileDown aria-hidden="true" />
+                      Export…
+                    </DropdownMenuItem>
                     {tutor && onMakePrivate && onShowToStudent ? (
                       <>
                         <DropdownMenuSeparator />
@@ -358,7 +386,12 @@ export function SectionBar({
         <BoardControlsMenu controls={controls} onChange={onControlsChange} partnerLabel={partnerLabel} />
       ) : null}
       {readOnly ? null : (
-        <NewSectionChooser choice={choice} onAdd={onAdd} privateFor={tutor ? partnerLabel : undefined} />
+        <NewSectionChooser
+          choice={choice}
+          onAdd={onAdd}
+          onUpload={onUpload}
+          privateFor={tutor ? partnerLabel : undefined}
+        />
       )}
       {onToggleFull ? (
         <Button
@@ -509,15 +542,18 @@ function paperLabel(paper: { paper: Paper; density: PaperDensity }): string {
  * + opens a small panel with the new section's kind: its page size, or Endless. It starts on the one
  * added last, so adding another of the same kind is one more tap ("Add another A4 landscape section").
  * Below, its paper (blank, lined or graph) and how close the lines or squares are, and a small
- * preview of the page with that paper, to scale.
+ * preview of the page with that paper, to scale. Under it, Upload PDF or photo: a past paper or a
+ * photo of a worksheet opens in a section of its own, its pages as they are.
  */
 function NewSectionChooser({
   choice,
   onAdd,
+  onUpload,
   privateFor,
 }: {
   choice: SectionChoice;
   onAdd: (choice: SectionChoice, options?: { private?: boolean }) => void;
+  onUpload: (hidden: boolean) => void;
   /** The tutor's chooser: "Private" keeps the new section from this student until it's shown. */
   privateFor?: string;
 }) {
@@ -653,6 +689,24 @@ function NewSectionChooser({
               ? `Add another ${label} section`
               : `Add ${label} section`}
         </Button>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground" aria-hidden="true">
+          <span className="h-px flex-1 bg-border" />
+          or
+          <span className="h-px flex-1 bg-border" />
+        </div>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setOpen(false);
+            onUpload(hidden);
+          }}
+        >
+          <Upload aria-hidden="true" />
+          {hidden ? "Upload private PDF or photo" : "Upload PDF or photo"}
+        </Button>
+        <p className="-mt-1.5 text-xs text-muted-foreground">
+          A past paper or a photo of a worksheet opens in its own section, to write on.
+        </p>
       </PopoverContent>
     </Popover>
   );

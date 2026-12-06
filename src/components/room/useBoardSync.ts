@@ -28,7 +28,11 @@ import {
   type BoardPlace,
   type BoardPointer,
 } from "@/lib/board";
+import { MAX_DOCUMENT_BYTES, documentsInUse, isDocumentFileId, isDocumentId } from "@/lib/boardDocuments";
 import type { BoardStore, SectionRecord } from "@/lib/sections";
+
+/** PDFs brought onto the board go as LiveKit files on their own topic; each side draws the pages. */
+export const BOARD_DOCUMENT_TOPIC = "board-document";
 
 type Options = {
   /** The lesson call; undefined in demo mode, where nothing is sent. */
@@ -57,14 +61,23 @@ type Options = {
    * `preparing`, the tutor is in a private section).
    */
   onPartnerPlace: (place: BoardPlace | null, preparing?: boolean) => void;
+  /** The PDFs you have, by document id (yours and theirs), for pages on the board. */
+  documents: () => ReadonlyMap<string, Uint8Array>;
+  /** A PDF arrived from the other person. */
+  onDocument: (id: string, bytes: Uint8Array) => void;
 };
 
-/** The images that elements in any section use, of the files Excalidraw holds. */
+/**
+ * The images that elements in any section use, of the files Excalidraw holds. Not pictures of a PDF's
+ * pages: the PDF goes instead, and each side draws them.
+ */
 function filesInUse(api: ExcalidrawImperativeAPI, elements: Iterable<ExcalidrawElement>): BoardFile[] {
   const files = api.getFiles();
   const used = new Set<string>();
   for (const element of elements) {
-    if (element.type === "image" && element.fileId && !element.isDeleted) used.add(element.fileId);
+    if (element.type === "image" && element.fileId && !element.isDeleted && !isDocumentFileId(element.fileId)) {
+      used.add(element.fileId);
+    }
   }
   return [...used].flatMap((id) => {
     const file = files[id];
@@ -78,6 +91,8 @@ function filesInUse(api: ExcalidrawImperativeAPI, elements: Iterable<ExcalidrawE
  *   `reconcileElements`, which keeps the newer version of each element. Their changes stay out of your
  *   undo history.
  * - Images, the canvas background, and opening a saved board (which replaces this one) reach them too.
+ * - A PDF on the board goes once, as a file (LiveKit's `sendFile`), when its pages are first in a
+ *   section you share, and again to someone joining; each side draws its pages (Stage 5d.1).
  * - Joining or rejoining: you ask the other person for the whole board, so you see everything drawn
  *   while you were away.
  * - Your pointer is sent about 10 times a second (30 while the laser draws), so they see where
@@ -106,6 +121,8 @@ export function useBoardSync({
   onPartnerPointer,
   onRemoteChange,
   onPartnerPlace,
+  documents,
+  onDocument,
 }: Options) {
   /** The last version of each element sent or received: anything newer is yours to send. */
   const sent = useRef(new Map<string, number>());
@@ -115,6 +132,8 @@ export function useBoardSync({
    */
   const lastSeen = useRef(new Map<string, ExcalidrawElement>());
   const sentFiles = useRef(new Set<string>());
+  /** PDFs sent to the other person (by document id). */
+  const sentDocuments = useRef(new Set<string>());
   const background = useRef<string | undefined>(undefined);
   const sendTimer = useRef<number | undefined>(undefined);
   const lastPointerAt = useRef(0);
@@ -132,6 +151,8 @@ export function useBoardSync({
     controls,
     isPrivate,
     onControls,
+    documents,
+    onDocument,
   });
   useEffect(() => {
     callbacks.current = {
@@ -143,8 +164,10 @@ export function useBoardSync({
       controls,
       isPrivate,
       onControls,
+      documents,
+      onDocument,
     };
-  }, [onPartnerPointer, onRemoteChange, onPartnerPlace, onSectionsChanged, currentSection, controls, isPrivate, onControls]);
+  }, [onPartnerPointer, onRemoteChange, onPartnerPlace, onSectionsChanged, currentSection, controls, isPrivate, onControls, documents, onDocument]);
 
   /** What the tutor's board shares now (the student's board shares everything it has). */
   const sharing = useCallback(
@@ -197,6 +220,30 @@ export function useBoardSync({
     [room, partnerHere, tutor, sharing],
   );
 
+  /**
+   * Sends the PDFs whose pages are in these elements (from sections the other person may see), unless
+   * they have them already (`again`: someone just joined). Not while the tutor's board is hidden.
+   */
+  const sendDocuments = useCallback(
+    (elements: Iterable<object>, { to, again = false }: { to?: string; again?: boolean } = {}) => {
+      if (!room || !partnerHere() || sharing().hidden) return;
+      for (const id of documentsInUse(elements as Iterable<ExcalidrawElement>)) {
+        if (!again && sentDocuments.current.has(id)) continue;
+        const bytes = callbacks.current.documents().get(id);
+        if (!bytes) continue;
+        sentDocuments.current.add(id);
+        const file = new File([bytes as Uint8Array<ArrayBuffer>], `${id}.pdf`, { type: "application/pdf" });
+        void room.localParticipant
+          .sendFile(file, { topic: BOARD_DOCUMENT_TOPIC, mimeType: "application/pdf", destinationIdentities: to ? [to] : undefined })
+          .catch((error: unknown) => {
+            sentDocuments.current.delete(id);
+            console.warn("[board] Couldn’t send the document", error);
+          });
+      }
+    },
+    [room, partnerHere, sharing],
+  );
+
   /** Copies the canvas into the store and sends what changed on it. */
   const sendChanges = useCallback(() => {
     window.clearTimeout(sendTimer.current);
@@ -213,11 +260,12 @@ export function useBoardSync({
     if (files.length > 0 && send({ type: "files", files })) {
       for (const file of files) sentFiles.current.add(file.id);
     }
+    if (shared) sendDocuments(elements);
     const changes = unsentElements(store.elements(section), sent.current);
     if (changes.length > 0 && send({ type: "changes", section, elements: changes })) markSent(sent.current, changes);
     const color = api.getAppState().viewBackgroundColor;
     if (color !== background.current && send({ type: "background", color })) background.current = color;
-  }, [api, store, send, remember, sharing]);
+  }, [api, store, send, remember, sharing, sendDocuments]);
 
   /**
    * The whole board, for a newcomer (or the student, once the tutor shows the board again): with the
@@ -290,10 +338,11 @@ export function useBoardSync({
         if (board && send(board) && board.type === "full") {
           for (const { section, elements } of board.boards) if (!sharing().isPrivate(section)) markSent(sent.current, elements);
           for (const file of board.files) sentFiles.current.add(file.id);
+          sendDocuments(board.boards.filter(({ section }) => !sharing().isPrivate(section)).flatMap(({ elements }) => elements));
         }
       }
     },
-    [tutor, send, sendChanges, fullBoard, sharing],
+    [tutor, send, sendChanges, fullBoard, sharing, sendDocuments],
   );
 
   /**
@@ -310,9 +359,10 @@ export function useBoardSync({
       if (send({ type: "full", sections: [section], boards: [{ section: id, elements }], files, where: myPlace.current })) {
         markSent(sent.current, elements);
         for (const file of files) sentFiles.current.add(file.id);
+        sendDocuments(elements);
       }
     },
-    [api, tutor, store, send, sendChanges],
+    [api, tutor, store, send, sendChanges, sendDocuments],
   );
 
   /** Call as your pointer moves over the board (board coordinates), or with null when it leaves. */
@@ -394,7 +444,11 @@ export function useBoardSync({
             // The canvas into the store first, so the whole board is up to date.
             sendChanges();
             const board = fullBoard();
-            if (board) send(board, identity);
+            if (board && send(board, identity) && board.type === "full") {
+              // And the PDFs on the pages they may see, after the pages, which wait for them.
+              const shared = board.boards.filter(({ section }) => !sharing().isPrivate(section));
+              sendDocuments(shared.flatMap(({ elements }) => elements), { to: identity, again: true });
+            }
             break;
           }
           case "changes":
@@ -430,6 +484,25 @@ export function useBoardSync({
       });
     });
 
+    // A PDF from the other person, named by its document id.
+    room.registerByteStreamHandler(BOARD_DOCUMENT_TOPIC, (reader) => {
+      const id = reader.info.name.replace(/\.pdf$/, "");
+      if (!isDocumentId(id) || (reader.info.size ?? 0) > MAX_DOCUMENT_BYTES) return;
+      void reader.readAll().then((chunks) => {
+        const size = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+        if (size === 0 || size > MAX_DOCUMENT_BYTES) return;
+        const bytes = new Uint8Array(size);
+        let at = 0;
+        for (const chunk of chunks) {
+          bytes.set(chunk, at);
+          at += chunk.byteLength;
+        }
+        // They have it now: it needn't go back to them.
+        sentDocuments.current.add(id);
+        callbacks.current.onDocument(id, bytes);
+      });
+    });
+
     function onData(payload: Uint8Array, participant?: { isLocal: boolean }, _kind?: unknown, topic?: string) {
       if (topic !== BOARD_POINTER_TOPIC || !participant || participant.isLocal) return;
       const pointer = decodePointer(payload);
@@ -456,12 +529,13 @@ export function useBoardSync({
 
     return () => {
       room.unregisterTextStreamHandler(BOARD_TOPIC);
+      room.unregisterByteStreamHandler(BOARD_DOCUMENT_TOPIC);
       room.off(RoomEvent.DataReceived, onData);
       room.off(RoomEvent.Connected, requestBoard);
       room.off(RoomEvent.Reconnected, requestBoard);
       room.off(RoomEvent.ParticipantDisconnected, partnerLeft);
     };
-  }, [room, api, store, send, sendChanges, remember, tutor, fullBoard]);
+  }, [room, api, store, send, sendChanges, remember, tutor, fullBoard, sharing, sendDocuments]);
 
   useEffect(
     () => () => {

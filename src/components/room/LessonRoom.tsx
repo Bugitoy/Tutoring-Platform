@@ -50,6 +50,7 @@ import {
   stripTileAt,
   type RoomLayout,
 } from "@/lib/roomLayout";
+import type { DocumentEntry } from "@/lib/boardDocuments";
 import type { LessonChatMessage, VideoQuality, WhiteboardPage } from "@/lib/types";
 import { BoardCallDock, CallStrip } from "./BoardCallDock";
 import { CallControls } from "./CallControls";
@@ -88,6 +89,8 @@ export type LessonRoomProps = {
   savedQuality?: VideoQuality;
   board?: WhiteboardPage;
   goal?: string;
+  /** Your library documents for the whiteboard's Documents tab. */
+  documents?: DocumentEntry[];
 };
 
 type NetworkInfo = EventTarget & { type?: string };
@@ -696,11 +699,14 @@ export function LessonRoom(props: LessonRoomProps) {
                   board={props.board}
                   lessonId={lessonId}
                   room={props.call === "live" ? call.room : undefined}
+                  title={props.title}
                   partnerLabel={remote.shortName}
                   followsPartner={role === "student"}
                   full={board.full}
                   onToggleFull={toggleBoardFull}
                   fitKey={`${layout}:${drawerShown}`}
+                  viewerId={viewerId}
+                  documents={props.documents}
                   dock={<BoardCallDock {...dockProps} />}
                 />
               }

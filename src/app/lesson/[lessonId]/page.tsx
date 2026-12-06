@@ -8,6 +8,7 @@ import { ROLE_HOME } from "@/config/nav";
 import { nowIso } from "@/lib/clock";
 import { getCurriculum } from "@/lib/curricula";
 import { getDemoSession } from "@/lib/data/profiles";
+import { getRoomDocuments } from "@/lib/data/resources";
 import { getLessonRoom } from "@/lib/data/room";
 import { tutorShortName } from "@/lib/format";
 import { isCallConfigured, lessonCallIdentities } from "@/lib/livekit";
@@ -93,6 +94,7 @@ async function Room({
   const curriculum = getCurriculum(lesson.curriculumId)?.name ?? lesson.curriculumId;
   const subject = subjectName(lesson.curriculumId, lesson.subjectId) ?? lesson.subjectId;
   const ends = lessonEndIso(lesson);
+  const documents = await getRoomDocuments(access.role, session[access.role].id);
 
   return (
     <>
@@ -116,6 +118,7 @@ async function Room({
         savedQuality={isTutor ? undefined : student.preferences?.videoQuality}
         board={board}
         goal={lesson.goal}
+        documents={documents}
       />
     </>
   );

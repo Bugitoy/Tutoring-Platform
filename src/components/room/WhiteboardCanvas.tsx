@@ -3,25 +3,32 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   CaptureUpdateAction,
+  DefaultSidebar,
   Excalidraw,
   FONT_FAMILY,
   Footer,
   MainMenu,
+  Sidebar,
   THEME,
   convertToExcalidrawElements,
   getSceneVersion,
+  loadFromBlob,
   newElementWith,
+  serializeAsJSON,
   useHandleLibrary,
 } from "@excalidraw/excalidraw";
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement, FileId } from "@excalidraw/excalidraw/element/types";
 import type {
+  BinaryFileData,
   Collaborator,
+  DataURL,
   ExcalidrawImperativeAPI,
   NormalizedZoomValue,
   SocketId,
 } from "@excalidraw/excalidraw/types";
-import { CloudCheck, EyeOff, Library, LoaderCircle, Lock } from "lucide-react";
+import { CloudCheck, EyeOff, FileDown, FileText, FolderOpen, Library, LoaderCircle, Lock, Save, Trash2 } from "lucide-react";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { Room } from "livekit-client";
 import { toast } from "sonner";
 import "@excalidraw/excalidraw/index.css";
@@ -46,6 +53,26 @@ import {
   type BoardPointer,
 } from "@/lib/board";
 import {
+  BACKGROUND_MARK,
+  MAX_DOCUMENT_BYTES,
+  MAX_OPEN_BYTES,
+  SAVED_SECTION_KEY,
+  backgroundRect,
+  documentFileId,
+  documentName,
+  isDocumentFileId,
+  isWholeDocument,
+  newDocumentId,
+  pageSizeFor,
+  parseDocumentFileId,
+  parseSavedSection,
+  remapBoardIds,
+  uploadKind,
+  type DocumentEntry,
+  type SavedSection,
+} from "@/lib/boardDocuments";
+import { exportFileName, pagesLabel, pagesToExport } from "@/lib/boardExport";
+import {
   BoardStore,
   DEFAULT_SECTION_CHOICE,
   GRAPH_BOLD_EVERY,
@@ -65,6 +92,7 @@ import {
   pageView,
   parseSectionChoice,
   sectionAfterDeleting,
+  type PageSize,
   type Paper,
   type PaperDensity,
   type SectionChange,
@@ -72,6 +100,20 @@ import {
   type SectionRecord,
 } from "@/lib/sections";
 import type { WhiteboardPage } from "@/lib/types";
+import { ExportDialog, type ExportChoice } from "./ExportDialog";
+import {
+  extractPages,
+  openPdf,
+  pdfPageSize,
+  photoThumbnail,
+  renderPdfPage,
+  renderThumbnail,
+  shrinkPhoto,
+} from "./boardUploads";
+import { DocumentsPanel } from "./DocumentsPanel";
+import { keepUpload, uploadFile } from "./documentStore";
+import { canCopyImage, download, exportSection, type SectionDrawing } from "./exportBoard";
+import { PagePickerDialog, type PagePickerRequest } from "./PagePickerDialog";
 import { SectionBar } from "./SectionBar";
 import { SheetOverlay, type BoardView, type SheetOverlayHandle } from "./SheetOverlay";
 import { useBoardSync } from "./useBoardSync";
@@ -82,6 +124,8 @@ export type WhiteboardCanvasProps = {
   lessonId?: string;
   /** The lesson call, to share the board live. Undefined in demo mode. */
   room?: Room;
+  /** "Maths · Quadratic equations": exported files are named after it. */
+  title?: string;
   /** "Ms. Molefe" — the label at the other person's pointer. */
   partnerLabel: string;
   /**
@@ -97,7 +141,15 @@ export type WhiteboardCanvasProps = {
   /** Your edits are being saved: "Saving…", else "Saved to lesson notes", left of the ? button. */
   saving: boolean;
   onEdit: () => void;
+  /** You: your uploads are kept for the Documents tab under your id, on this device. */
+  viewerId?: string;
+  /** Your library documents in the Documents tab (the tutor's Resources, or what tutors shared with a student). */
+  documents?: readonly DocumentEntry[];
 };
+
+const NO_DOCUMENTS: readonly DocumentEntry[] = [];
+/** The side panel's tabs: Excalidraw's Find on canvas and Library (shown as Assets), and Documents. */
+const DOCUMENTS_TAB = "documents";
 
 /** Sites whose pages can be embedded on the board, besides Excalidraw's own list (YouTube, Vimeo…). */
 const EXTRA_EMBEDS = ["desmos.com", "geogebra.org", "phet.colorado.edu"];
@@ -130,7 +182,7 @@ const libraryAdapter = {
 };
 
 /**
- * Whether you've pinned the Library / Find on canvas panel beside the board, and which tab was open
+ * Whether you've pinned the side panel (Documents, Assets or Find on canvas) beside the board, and which tab was open
  * ("closed" if you closed it pinned): next lesson it opens there again, and opens pinned from the
  * menu. Yours, in this browser.
  */
@@ -141,10 +193,10 @@ const PINNED_PANEL_KEY = "thanodi:whiteboard-pinned-panel";
  */
 const PIN_PANEL_FROM_PX = 900;
 
-function readPinnedPanel(): "library" | "search" | "closed" | null {
+function readPinnedPanel(): "documents" | "library" | "search" | "closed" | null {
   try {
     const saved = window.localStorage.getItem(PINNED_PANEL_KEY);
-    return saved === "library" || saved === "search" || saved === "closed" ? saved : null;
+    return saved === "documents" || saved === "library" || saved === "search" || saved === "closed" ? saved : null;
   } catch {
     return null;
   }
@@ -368,10 +420,62 @@ function newSectionId(): string {
   return `section-${crypto.randomUUID()}`;
 }
 
+/**
+ * The backgrounds of an uploaded document's or photo's pages: one picture per page, fitted to it,
+ * locked under the drawing (marked, so it's locked again if someone unlocks it).
+ */
+function backgroundElements(
+  sectionId: string,
+  page: PageSize,
+  pictures: readonly { fileId: string; size: PageSize }[],
+): ExcalidrawElement[] {
+  const skeletons = pictures.map(({ fileId, size }, index) => ({
+    type: "image",
+    id: `${sectionId}-background-${index + 1}`,
+    fileId,
+    ...backgroundRect(page, index, size),
+  }));
+  return convertToExcalidrawElements(skeletons as unknown as ExcalidrawElementSkeleton[], { regenerateIds: false }).map(
+    (element) =>
+      ({ ...element, locked: true, status: "saved", customData: { [BACKGROUND_MARK]: true } }) as ExcalidrawElement,
+  );
+}
+
+/** A page's background, unlocked (Excalidraw's Unlock all): locked again. */
+function unlockedBackground(element: ExcalidrawElement): boolean {
+  return !element.isDeleted && !element.locked && element.customData?.[BACKGROUND_MARK] === true;
+}
+
+/**
+ * The Documents tab's button in the side panel's header, after Excalidraw's Find on canvas and
+ * Library (whose buttons, icons only, are named here too: Library is called Assets).
+ */
+function DocumentsTabTrigger() {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const tabs = ref.current?.closest('[role="tablist"]');
+    const name = (selector: string, label: string) => {
+      const button = tabs?.querySelector<HTMLElement>(selector);
+      button?.setAttribute("title", label);
+      button?.setAttribute("aria-label", label);
+    };
+    name('[id$="-trigger-search"]', "Find on canvas");
+    name('[id$="-trigger-library"]', "Assets");
+  }, []);
+  return (
+    <Sidebar.TabTrigger tab={DOCUMENTS_TAB} title="Documents" aria-label="Documents">
+      <span ref={ref} className="flex items-center justify-center">
+        <FileText aria-hidden="true" className="size-5" strokeWidth={1.75} />
+      </span>
+    </Sidebar.TabTrigger>
+  );
+}
+
 export default function WhiteboardCanvas({
   board,
   lessonId,
   room,
+  title = "",
   partnerLabel,
   followsPartner,
   full,
@@ -379,6 +483,8 @@ export default function WhiteboardCanvas({
   fitKey = "",
   saving,
   onEdit,
+  viewerId = "local",
+  documents = NO_DOCUMENTS,
 }: WhiteboardCanvasProps) {
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -398,6 +504,19 @@ export default function WhiteboardCanvas({
   const fileCountRef = useRef(0);
   /** The next change comes from the other person: don't show it as you saving. */
   const remoteChange = useRef(false);
+  /** PDFs on the board, by document id (yours and the other person's): each side draws their pages. */
+  const documentsRef = useRef(new Map<string, Uint8Array>());
+  /** Those PDFs opened with pdf.js, by document id. */
+  const pdfs = useRef(new Map<string, Promise<PDFDocumentProxy>>());
+  /** Pictures of PDF pages being drawn now (by file id), so none is drawn twice. */
+  const drawingPages = useRef(new Set<string>());
+  /** A check for pages to draw is waiting for the next frame. */
+  const pagesQueued = useRef(false);
+  /** A PDF of more than one page, waiting for its pages to be chosen. */
+  const [pageRequest, setPageRequest] = useState<PagePickerRequest | null>(null);
+  /** The hidden file pickers: an upload (+ → Upload PDF or photo), and a saved board (☰ → Open). */
+  const uploadInput = useRef<HTMLInputElement>(null);
+  const uploadPrivate = useRef(false);
 
   // Sections: every section and what's in it is in the store; the one you're on is on Excalidraw's canvas.
   const [seed] = useState(() => seedBoard(board));
@@ -422,6 +541,8 @@ export default function WhiteboardCanvas({
   /** The board controls: the tutor's own (kept through a reload), or as the tutor last sent them. */
   const [controls, setControls] = useState<BoardControls>(() => (tutor ? readControls(lessonId) : DEFAULT_BOARD_CONTROLS));
   const controlsRef = useRef(controls);
+  /** The student's board, locked or hidden by the tutor: nothing on it can be changed. */
+  const studentReadOnly = followsPartner && (controls.locked || controls.hidden);
   /** The student's board: the tutor is in a private section, preparing a page. */
   const [partnerPreparing, setPartnerPreparing] = useState(false);
   /** The kind of section the + chooser starts on: the one you last added. */
@@ -431,8 +552,12 @@ export default function WhiteboardCanvas({
   const overlayRef = useRef<SheetOverlayHandle>(null);
   /** Excalidraw's dark theme (yours), for the desk. */
   const [dark, setDark] = useState(false);
+  /** The section whose Export dialog is open. */
+  const [exporting, setExporting] = useState<SectionRecord | null>(null);
   /** A page with something on it, waiting for "Delete page?" to be answered. */
   const [deletingPage, setDeletingPage] = useState<number | null>(null);
+  /** ☰ → Reset the canvas, waiting to be confirmed. */
+  const [clearing, setClearing] = useState(false);
   /** The other person's pointer, shown only while you're both in the same section. */
   const partnerPointer = useRef<BoardPointer | null>(null);
   /**
@@ -702,6 +827,65 @@ export default function WhiteboardCanvas({
   /** One of the tutor's private sections (only the tutor's board has any). */
   const isPrivate = useCallback((id: string) => store.section(id)?.private === true, [store]);
 
+  const documentsNow = useCallback(() => documentsRef.current, []);
+
+  /** A PDF opened with pdf.js, once. */
+  const pdfOf = useCallback((id: string) => {
+    let pdf = pdfs.current.get(id);
+    const bytes = documentsRef.current.get(id);
+    if (!pdf && bytes) {
+      pdf = openPdf(bytes);
+      pdfs.current.set(id, pdf);
+    }
+    return pdf;
+  }, []);
+
+  /**
+   * Draws the pictures of PDF pages these elements show and this board doesn't have yet (whose PDF
+   * has arrived), in page order, one at a time. `progress` after each.
+   */
+  const drawDocumentPages = useCallback(
+    async (elements: Iterable<ExcalidrawElement>, progress?: (done: number, total: number) => void) => {
+      if (!api) return;
+      const have = api.getFiles();
+      const wanted: { fileId: string; documentId: string; page: number }[] = [];
+      for (const element of elements) {
+        if (element.type !== "image" || element.isDeleted || !element.fileId) continue;
+        const file = parseDocumentFileId(element.fileId);
+        if (!file || have[element.fileId] || drawingPages.current.has(element.fileId)) continue;
+        if (!documentsRef.current.has(file.documentId)) continue;
+        drawingPages.current.add(element.fileId);
+        wanted.push({ fileId: element.fileId, ...file });
+      }
+      for (const [done, { fileId, documentId, page }] of wanted.entries()) {
+        try {
+          const pdf = await pdfOf(documentId);
+          if (!pdf) continue;
+          const { dataURL } = await renderPdfPage(pdf, page);
+          api.addFiles([
+            { id: fileId as FileId, mimeType: "image/jpeg", dataURL: dataURL as DataURL, created: Date.now() },
+          ]);
+        } catch (error) {
+          console.warn("[board] Couldn’t draw a page of the document", error);
+        } finally {
+          drawingPages.current.delete(fileId);
+        }
+        progress?.(done + 1, wanted.length);
+      }
+    },
+    [api, pdfOf],
+  );
+
+  /** A PDF from the other person: its pages on this board are drawn. */
+  const onDocument = useCallback(
+    (id: string, bytes: Uint8Array) => {
+      if (documentsRef.current.has(id)) return;
+      documentsRef.current.set(id, bytes);
+      if (api) void drawDocumentPages(api.getSceneElements());
+    },
+    [api, drawDocumentPages],
+  );
+
   /**
    * Sections changed (yours or theirs): update the bar, move off the section you're in if it went,
    * or off a page that went.
@@ -742,6 +926,8 @@ export default function WhiteboardCanvas({
     onPartnerPointer: showPartner,
     onRemoteChange,
     onPartnerPlace,
+    documents: documentsNow,
+    onDocument,
   });
   useEffect(() => {
     syncRef.current = { flush, sectionLoaded, placeChanged, sectionsEdited, controlsChanged, sectionShown };
@@ -798,6 +984,290 @@ export default function WhiteboardCanvas({
     saveSectionChoice(choice);
     refreshSections();
     showSection(section.id);
+  }
+
+  /** An upload's new section, with its pages' backgrounds: added for both of you, and you go to it. */
+  function openNewSection(section: SectionRecord, elements: readonly ExcalidrawElement[]) {
+    store.setSection(section);
+    store.mergeElements(section.id, elements);
+    sectionsEdited([section]);
+    refreshSections();
+    showSection(section.id);
+    // Its pages go to the other person now, not with your next stroke.
+    boardChanged();
+  }
+
+  /** A new section for an upload: its page size and paper, blank (the document has its own). */
+  function uploadSection(name: string, page: PageSize, pageCount: number, hidden: boolean): SectionRecord {
+    return {
+      ...newSection({
+        id: newSectionId(),
+        name,
+        order: nextSectionOrder(store.allSections()),
+        ...page,
+        paper: "blank",
+        density: sectionChoice.density,
+        ...(tutor && hidden ? { private: true } : {}),
+      }),
+      pageCount,
+    };
+  }
+
+  /** Asks which of a PDF's pages to open (null: cancelled). */
+  function askPages(name: string, pdf: PDFDocumentProxy): Promise<number[] | null> {
+    return new Promise((resolve) => setPageRequest({ name, pdf, choose: resolve }));
+  }
+
+  /**
+   * A PDF: you choose its pages (all, one or a few, up to 50; a one-page PDF opens straight away),
+   * and a new section has them, each page's picture locked under the drawing. Only the chosen pages
+   * are sent, as a smaller PDF.
+   */
+  async function uploadPdf(file: File, hidden: boolean, remember: boolean) {
+    const name = documentName(file.name) || "Document";
+    if (file.size > MAX_OPEN_BYTES) {
+      toast.error(`“${name}” is too big to open`, { description: "PDFs up to 100 MB can be opened on the board." });
+      return;
+    }
+    let toastId: string | number | undefined = toast.loading(`Opening “${name}”…`);
+    let documentId = newDocumentId();
+    const forget = (id: string) => {
+      documentsRef.current.delete(id);
+      void pdfs.current.get(id)?.then((pdf) => pdf.destroy());
+      pdfs.current.delete(id);
+    };
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      documentsRef.current.set(documentId, bytes);
+      let pdf = await pdfOf(documentId);
+      if (!pdf) return;
+      const totalPages = pdf.numPages;
+      // Its first page, for the Documents tab: drawn now, while the whole PDF is open.
+      const thumbnail = remember ? renderThumbnail(pdf, 1).then(({ dataURL }) => dataURL, () => null) : null;
+      let pages = [1];
+      if (pdf.numPages > 1) {
+        toast.dismiss(toastId);
+        toastId = undefined;
+        const chosen = await askPages(name, pdf);
+        if (!chosen) {
+          forget(documentId);
+          return;
+        }
+        pages = chosen;
+        toastId = toast.loading(`Opening “${name}”…`);
+        // Some of its pages: a PDF of just those is sent, its pages numbered from 1.
+        if (!isWholeDocument(pages, pdf.numPages)) {
+          const extract = await extractPages(bytes, pages);
+          if (extract) {
+            forget(documentId);
+            documentId = newDocumentId();
+            documentsRef.current.set(documentId, extract);
+            const opened = await pdfOf(documentId);
+            if (!opened) return;
+            pdf = opened;
+            pages = pages.map((_, index) => index + 1);
+          }
+        }
+      }
+      // What goes over the call: the pages chosen, or the whole PDF.
+      const sending = documentsRef.current.get(documentId)?.byteLength ?? 0;
+      if (sending > MAX_DOCUMENT_BYTES) {
+        forget(documentId);
+        const size = Math.ceil(sending / (1024 * 1024));
+        toast.error(`“${name}” is too big to share`, {
+          id: toastId,
+          description:
+            totalPages > 1
+              ? `The pages come to ${size} MB, and up to 20 MB can be shared. Choose fewer pages.`
+              : `It’s ${size} MB, and up to 20 MB can be shared.`,
+        });
+        return;
+      }
+      const sizes = await Promise.all(pages.map((page) => pdfPageSize(pdf, page)));
+      const pageSize = pageSizeFor(sizes[0]);
+      const section = uploadSection(name, pageSize, pages.length, hidden);
+      const elements = backgroundElements(
+        section.id,
+        pageSize,
+        pages.map((page, index) => ({ fileId: documentFileId(documentId, page), size: sizes[index] })),
+      );
+      // The first page is drawn first, and shows as soon as it's ready.
+      const drawn = drawDocumentPages(elements, (done, total) => {
+        if (total > 1 && done < total) toast.loading(`Opening “${name}”: page ${done + 1} of ${total}`, { id: toastId });
+      });
+      openNewSection(section, elements);
+      if (thumbnail) {
+        void thumbnail.then((preview) =>
+          keepUpload(viewerId, file, { name, kind: "pdf", pageCount: totalPages, thumbnail: preview }),
+        );
+      }
+      await drawn;
+      toast.dismiss(toastId);
+    } catch (error) {
+      console.warn("[board] Couldn’t open the PDF", error);
+      forget(documentId);
+      toast.error(`Couldn’t open “${name}”`, {
+        id: toastId,
+        description: "It may be damaged or protected with a password.",
+      });
+    }
+  }
+
+  /** A photo: a one-page section its shape, the photo (shrunk to save data) locked under the drawing. */
+  async function uploadPhoto(file: File, hidden: boolean, remember: boolean) {
+    if (!api) return;
+    const name = documentName(file.name) || "Photo";
+    try {
+      const photo = await shrinkPhoto(file);
+      const fileId = `photo-${crypto.randomUUID()}`;
+      api.addFiles([
+        { id: fileId as FileId, mimeType: photo.mimeType, dataURL: photo.dataURL as DataURL, created: Date.now() },
+      ]);
+      const pageSize = pageSizeFor(photo);
+      const section = uploadSection(name, pageSize, 1, hidden);
+      openNewSection(section, backgroundElements(section.id, pageSize, [{ fileId, size: photo }]));
+      if (remember) {
+        const preview = await photoThumbnail(file).catch(() => null);
+        void keepUpload(viewerId, file, { name, kind: "photo", pageCount: 1, thumbnail: preview });
+      }
+    } catch (error) {
+      console.warn("[board] Couldn’t open the photo", error);
+      toast.error(`Couldn’t open “${name}”`, { description: "Try a JPEG or PNG photo." });
+    }
+  }
+
+  /**
+   * A saved board file (☰ → Open, or dropped on the board): a new section, as it was saved (its pages,
+   * size and paper), or an Endless one for a file saved elsewhere. Nothing on the board is replaced.
+   */
+  async function openBoardFile(file: File, hidden: boolean) {
+    if (!api) return;
+    const fallbackName = documentName(file.name) || "Board";
+    try {
+      let saved: SavedSection | null = null;
+      try {
+        saved = parseSavedSection((JSON.parse(await file.text()) as Record<string, unknown>)[SAVED_SECTION_KEY]);
+      } catch {
+        saved = null;
+      }
+      const scene = await loadFromBlob(file, null, null);
+      // Pictures of a PDF's pages come as ordinary pictures, with new ids, sent like any image.
+      const renamed = new Map<string, string>();
+      const files: BinaryFileData[] = Object.values(scene.files).map((picture) => {
+        if (!isDocumentFileId(picture.id)) return picture;
+        const id = `image-${crypto.randomUUID()}`;
+        renamed.set(picture.id, id);
+        return { ...picture, id: id as FileId };
+      });
+      const elements = remapBoardIds(
+        scene.elements.filter((element) => !element.isDeleted),
+        () => crypto.randomUUID(),
+        renamed,
+      ) as ExcalidrawElement[];
+      const { width, height } = SHEET_SHAPES["a4-landscape"];
+      const section: SectionRecord = {
+        ...newSection({
+          id: newSectionId(),
+          name: saved?.name || fallbackName,
+          order: nextSectionOrder(store.allSections()),
+          endless: saved ? saved.endless : true,
+          width: saved?.width ?? width,
+          height: saved?.height ?? height,
+          paper: saved?.paper ?? "blank",
+          density: saved?.density ?? sectionChoice.density,
+          ...(tutor && hidden ? { private: true } : {}),
+        }),
+        pageCount: saved?.pageCount ?? 1,
+      };
+      if (files.length > 0) api.addFiles(files);
+      openNewSection(section, elements);
+    } catch (error) {
+      console.warn("[board] Couldn’t open the board file", error);
+      toast.error(`Couldn’t open “${fallbackName}”`, { description: "It isn’t a board file this whiteboard can read." });
+    }
+  }
+
+  /**
+   * Any upload: a PDF, a photo or a saved board, each into a new section. PDFs and photos from your
+   * device are kept for the Documents tab (`remember`); one opened from there isn't kept again.
+   */
+  function upload(
+    file: File,
+    { private: hidden = false, remember = true }: { private?: boolean; remember?: boolean } = {},
+  ) {
+    const kind = uploadKind(file);
+    if (kind === "pdf") void uploadPdf(file, hidden, remember);
+    else if (kind === "photo") void uploadPhoto(file, hidden, remember);
+    else if (kind === "board") void openBoardFile(file, hidden);
+    else toast.error(`“${file.name}” can’t be opened on the board`, { description: "Choose a PDF or a photo." });
+  }
+
+  /**
+   * Documents tab → a document: opened in a new section like an upload (a PDF of more than one page
+   * asks which pages). Private when you're in a private section. The panel closes unless it's pinned.
+   */
+  async function openDocument(entry: DocumentEntry) {
+    if (!api || studentReadOnly) return;
+    const board = wrapperRef.current?.getBoundingClientRect().width ?? 0;
+    if (!api.getAppState().defaultSidebarDockedPreference || board <= PIN_PANEL_FROM_PX) {
+      api.toggleSidebar({ name: "default", force: false });
+    }
+    const hidden = store.section(currentSectionRef.current)?.private === true;
+    let file: File | null = null;
+    if (entry.source === "upload") {
+      file = await uploadFile(viewerId, entry.id);
+    } else if (entry.url) {
+      try {
+        const response = await fetch(entry.url);
+        if (response.ok) {
+          const blob = await response.blob();
+          const extension = entry.kind === "pdf" ? "pdf" : (blob.type.split("/")[1] ?? "png");
+          file = new File([blob], `${entry.name}.${extension}`, { type: blob.type });
+        }
+      } catch (error) {
+        console.warn("[board] Couldn’t fetch the document", error);
+      }
+    }
+    if (!file) {
+      toast.error(`Couldn’t open “${entry.name}”`, { description: "Check your connection and try again." });
+      return;
+    }
+    upload(file, { private: hidden, remember: false });
+  }
+
+  /** ☰ → Documents or Assets: the side panel on that tab. */
+  function openPanel(tab: typeof DOCUMENTS_TAB | "library") {
+    api?.toggleSidebar({ name: "default", tab, force: true });
+  }
+
+  /** Opens the file picker (from + → Upload, ☰ → Open, or Ctrl+O). */
+  function pickUpload(hidden: boolean) {
+    uploadPrivate.current = hidden;
+    uploadInput.current?.click();
+  }
+
+  /** ☰ → Save board: this section as a .excalidraw file that Open brings back as it was. */
+  function saveBoardFile() {
+    const section = sectionsRef.current.find((record) => record.id === currentSectionRef.current);
+    if (!api || !section) return;
+    const json = JSON.parse(serializeAsJSON(api.getSceneElements(), api.getAppState(), api.getFiles(), "local")) as Record<
+      string,
+      unknown
+    >;
+    const saved: SavedSection = {
+      name: section.name,
+      endless: section.endless,
+      width: section.width,
+      height: section.height,
+      pageCount: section.pageCount,
+      paper: section.paper,
+      density: section.density,
+    };
+    json[SAVED_SECTION_KEY] = saved;
+    download(
+      new Blob([JSON.stringify(json)], { type: "application/vnd.excalidraw+json" }),
+      `${exportFileName([title, section.name])}.excalidraw`,
+    );
   }
 
   function changeSection(id: string, changes: SectionChange) {
@@ -867,6 +1337,27 @@ export default function WhiteboardCanvas({
    * Deletes a page of the section you're on: what's on it goes, and what's below moves up a page. Not
    * in Ctrl+Z's history (the page count isn't), so the toast offers Undo instead.
    */
+  /**
+   * ☰ → Reset the canvas, once confirmed: everything drawn in the section you're on is deleted (for
+   * both of you, unless it's private). Uploaded pages stay, so a worksheet is clean again, and the
+   * section keeps its pages, size and paper. Ctrl+Z brings it back. (Instead of Excalidraw's own,
+   * which also deleted the uploaded pages and had its own dialog.)
+   */
+  function clearSection() {
+    if (!api) return;
+    api.updateScene({
+      elements: api
+        .getSceneElementsIncludingDeleted()
+        .map((element) =>
+          element.isDeleted || element.customData?.[BACKGROUND_MARK] === true
+            ? element
+            : newElementWith(element, { isDeleted: true }),
+        ),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    syncRef.current?.flush();
+  }
+
   function removePage(index: number) {
     const section = store.section(currentSectionRef.current);
     if (!api || !section || section.pageCount < 2) return;
@@ -953,6 +1444,48 @@ export default function WhiteboardCanvas({
     refreshSections();
     syncRef.current?.sectionShown(section.id);
     if (section.id === currentSectionRef.current) placeMoved(true);
+  }
+
+  /** A section and what's on it: the one you're on from the board, the others from the store. */
+  function sectionDrawing(section: SectionRecord): SectionDrawing {
+    const elements =
+      section.id === currentSectionRef.current && api ? api.getSceneElements() : store.elements(section.id);
+    return { section, elements };
+  }
+
+  /** The Export dialog's choice: the section's pages as a PDF, PNGs (a zip for several) or a copied image. */
+  async function exportChosen(section: SectionRecord, choice: ExportChoice) {
+    if (!api) return;
+    const here = section.id === currentSectionRef.current;
+    const page = here ? currentPageRef.current : 0;
+    const pages = pagesToExport(section, choice.pages, page);
+    const several = !section.endless && section.pageCount > 1;
+    const name = exportFileName([
+      title,
+      section.name,
+      ...(several && pages.length < section.pageCount ? [pagesLabel(pages)] : []),
+    ]);
+    const drawing = sectionDrawing(section);
+    // A document section you haven't been to: its pages are drawn first.
+    await drawDocumentPages(drawing.elements);
+    await exportSection({
+      drawing,
+      pages: choice.pages,
+      current: page,
+      format: choice.format,
+      background: choice.background,
+      files: api.getFiles(),
+      fileName: name,
+      // In the zip: "Quadratic equations - Page 2.png".
+      pageName: (index) => `${exportFileName([section.name, `Page ${index + 1}`])}.png`,
+      title: [title, section.name].filter(Boolean).join(" - "),
+    });
+    if (choice.format === "copy") toast.success("Copied: paste it where you like");
+  }
+
+  function openExport() {
+    const section = store.section(currentSectionRef.current);
+    if (section) setExporting(sectionsRef.current.find((record) => record.id === section.id) ?? section);
   }
 
   function backToPartner() {
@@ -1072,6 +1605,32 @@ export default function WhiteboardCanvas({
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
+  // Excalidraw's Export image shortcut (Ctrl+Shift+E) opens the Export dialog instead, and its Open
+  // (Ctrl+O) opens a board file into a new section.
+  const openExportRef = useRef(openExport);
+  openExportRef.current = openExport;
+  const openFileRef = useRef(() => {});
+  openFileRef.current = () => {
+    if (!studentReadOnly) pickUpload(store.section(currentSectionRef.current)?.private === true);
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const exportKey = event.shiftKey && event.code === "KeyE";
+      const openKey = !event.shiftKey && event.code === "KeyO";
+      if (!exportKey && !openKey) return;
+      const target = event.target;
+      const onBoard = target instanceof Node && (wrapperRef.current?.contains(target) || target === document.body);
+      if (!onBoard) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (exportKey) openExportRef.current();
+      else openFileRef.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
   /**
    * Excalidraw's right-click menu is meant to stay inside the board, but its check only works when
    * the board starts at the top of the page; ours doesn't, so the menu ran off the bottom and the
@@ -1107,7 +1666,34 @@ export default function WhiteboardCanvas({
       menu.dataset.placedLeft = menu.style.left;
     }
 
+    /**
+     * Phones: the ☰ menu opens upwards from its button, and a phone's board can be under 300px tall,
+     * so it ran past the board's top and was cut off. Like the right-click menu, it's placed against
+     * the window instead: above the button, over the call if it must be, scrolling only if even the
+     * screen above the button is too short.
+     */
+    function placePhoneMenu(menu: HTMLElement) {
+      const trigger = wrapper?.querySelector(".main-menu-trigger")?.getBoundingClientRect();
+      if (!trigger) return;
+      Object.assign(menu.style, {
+        position: "fixed",
+        top: "auto",
+        bottom: `${window.innerHeight - trigger.top + margin}px`,
+        left: `${Math.max(margin, trigger.left)}px`,
+        width: "auto",
+        marginTop: "0",
+      });
+      const list = menu.querySelector<HTMLElement>(".dropdown-menu-container");
+      if (list) list.style.maxHeight = `${Math.max(120, trigger.top - 2 * margin)}px`;
+    }
+
+    let phoneMenu: Element | null = null;
     const observer = new MutationObserver(() => {
+      const opened = wrapper.querySelector(".dropdown-menu--mobile");
+      if (opened !== phoneMenu) {
+        phoneMenu = opened;
+        if (opened instanceof HTMLElement) placePhoneMenu(opened);
+      }
       const menu = wrapper.querySelector(".popover > .context-menu")?.parentElement;
       if (!(menu instanceof HTMLElement) || menu === watched) return;
       watched = menu;
@@ -1120,9 +1706,24 @@ export default function WhiteboardCanvas({
       });
     });
     observer.observe(wrapper, { childList: true, subtree: true });
+    // Excalidraw's ☰ menu stays open when you tap the board (on a phone, and on a wide board with
+    // Select): any tap or click outside it closes it, as ☰ again does. A tap on the board only closes
+    // it, so the pen doesn't leave a dot. (Not the side panel's own menus, which close themselves.)
+    const closeMenu = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const open = [...wrapper.querySelectorAll(".dropdown-menu")].some((menu) => !menu.closest(".sidebar"));
+      if (!open) return;
+      const trigger = wrapper.querySelector<HTMLElement>(".main-menu-trigger");
+      if (target.closest(".dropdown-menu") || trigger?.contains(target)) return;
+      trigger?.click();
+      if (target.closest(".excalidraw__canvas")) event.stopPropagation();
+    };
+    document.addEventListener("pointerdown", closeMenu, true);
     return () => {
       observer.disconnect();
       menuObserver?.disconnect();
+      document.removeEventListener("pointerdown", closeMenu, true);
     };
   }, []);
 
@@ -1136,8 +1737,6 @@ export default function WhiteboardCanvas({
   }, [placeStylePanel]);
 
   const currentRecord = sections.find((section) => section.id === currentSection);
-  /** The student's board, locked or hidden by the tutor: nothing on it can be changed. */
-  const studentReadOnly = followsPartner && (controls.locked || controls.hidden);
 
   return (
     <div className="relative flex h-full w-full flex-col">
@@ -1150,6 +1749,16 @@ export default function WhiteboardCanvas({
           menuAt.current = { x: event.clientX, y: event.clientY };
         }}
         onPointerDownCapture={onPointerDownCapture}
+        // A PDF or a saved board dropped on the board opens in a new section (Excalidraw would replace
+        // the board with a saved one). A photo dropped goes on the page, as Excalidraw does it.
+        onDropCapture={(event) => {
+          const file = event.dataTransfer?.files?.[0];
+          const kind = file ? uploadKind(file) : null;
+          if (!file || (kind !== "pdf" && kind !== "board")) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (!studentReadOnly) upload(file, { private: store.section(currentSectionRef.current)?.private === true });
+        }}
       >
         <Excalidraw
           excalidrawAPI={setApi}
@@ -1159,6 +1768,8 @@ export default function WhiteboardCanvas({
           UIOptions={{
             tools: { image: true },
             dockedSidebarBreakpoint: PIN_PANEL_FROM_PX,
+            // Reset the canvas is ours (in the menu), so Excalidraw's own isn't in its command palette.
+            canvasActions: { clearCanvas: false },
           }}
           validateEmbeddable={allowEmbed}
           libraryReturnUrl={
@@ -1261,6 +1872,30 @@ export default function WhiteboardCanvas({
               if (section) requestAnimationFrame(() => fitPage(section, currentPageRef.current));
             }
 
+            // Pages of a PDF that have arrived but aren't drawn yet; a page's background unlocked.
+            if (api && !pagesQueued.current) {
+              const missing = elements.some(
+                (element) => element.type === "image" && isDocumentFileId(element.fileId) && !files[element.fileId as string],
+              );
+              const unlocked = elements.some(unlockedBackground);
+              if (missing || unlocked) {
+                pagesQueued.current = true;
+                requestAnimationFrame(() => {
+                  pagesQueued.current = false;
+                  const now = api.getSceneElementsIncludingDeleted();
+                  if (now.some(unlockedBackground)) {
+                    api.updateScene({
+                      elements: now.map((element) =>
+                        unlockedBackground(element) ? newElementWith(element, { locked: true }) : element,
+                      ),
+                      captureUpdate: CaptureUpdateAction.NEVER,
+                    });
+                  }
+                  void drawDocumentPages(api.getSceneElements());
+                });
+              }
+            }
+
             const version = getSceneVersion(elements);
             const fileCount = Object.keys(files).length;
             const edited = versionRef.current !== null && version !== versionRef.current;
@@ -1285,30 +1920,63 @@ export default function WhiteboardCanvas({
           No Help: the ? button at the bottom right of the board opens it.
         */}
           <MainMenu>
-            <MainMenu.DefaultItems.LoadScene />
-            <MainMenu.DefaultItems.SaveToActiveFile />
-            <MainMenu.DefaultItems.Export />
-            <MainMenu.DefaultItems.SaveAsImage />
-            {/* Excalidraw's own Library button is hidden (whiteboard.css); it lives here instead. The
-              panel it opens can be pinned beside the board with its own pin button. */}
+            {/* Instead of Excalidraw's Open, which replaced the board: a PDF, a photo or a saved board
+              opens in a new section. (Not on a locked student's board.) */}
+            {studentReadOnly ? null : (
+              <MainMenu.Item
+                icon={<FolderOpen aria-hidden="true" className="size-4" />}
+                shortcut="Ctrl+O"
+                onSelect={() => openFileRef.current()}
+              >
+                Open file…
+              </MainMenu.Item>
+            )}
+            {/* This section as a .excalidraw file, to open it again in a later lesson (with its pages,
+              size and paper), named so it isn't taken for the PDF. */}
+            <MainMenu.Item icon={<Save aria-hidden="true" className="size-4" />} onSelect={saveBoardFile}>
+              Save board
+            </MainMenu.Item>
+            {/* Instead of Excalidraw's Export image: pages, PDF or PNG, and the paper. */}
             <MainMenu.Item
-              icon={<Library aria-hidden="true" className="size-4" />}
-              onSelect={() =>
-                api?.toggleSidebar({
-                  name: "default",
-                  tab: "library",
-                  force: true,
-                })
-              }
+              icon={<FileDown aria-hidden="true" className="size-4" />}
+              shortcut="Ctrl+Shift+E"
+              onSelect={openExport}
             >
-              Library
+              Export section…
+            </MainMenu.Item>
+            {/* Excalidraw's own Library button is hidden (whiteboard.css); the side panel opens from
+              here instead, on Documents or Assets (Excalidraw's library). It can be pinned beside the
+              board with its own pin button. */}
+            <MainMenu.Item icon={<FileText aria-hidden="true" className="size-4" />} onSelect={() => openPanel(DOCUMENTS_TAB)}>
+              Documents
+            </MainMenu.Item>
+            <MainMenu.Item icon={<Library aria-hidden="true" className="size-4" />} onSelect={() => openPanel("library")}>
+              Assets
             </MainMenu.Item>
             <MainMenu.DefaultItems.SearchMenu />
-            <MainMenu.DefaultItems.ClearCanvas />
+            {studentReadOnly ? null : (
+              <MainMenu.Item icon={<Trash2 aria-hidden="true" className="size-4" />} onSelect={() => setClearing(true)}>
+                Reset the canvas
+              </MainMenu.Item>
+            )}
             <MainMenu.Separator />
             <MainMenu.DefaultItems.ToggleTheme />
             <MainMenu.DefaultItems.ChangeCanvasBackground />
           </MainMenu>
+          <DefaultSidebar>
+            <DefaultSidebar.TabTriggers>
+              <DocumentsTabTrigger />
+            </DefaultSidebar.TabTriggers>
+            <Sidebar.Tab tab={DOCUMENTS_TAB}>
+              <DocumentsPanel
+                viewerId={viewerId}
+                library={documents}
+                locked={studentReadOnly}
+                onOpen={(entry) => void openDocument(entry)}
+                onShow={() => openPanel(DOCUMENTS_TAB)}
+              />
+            </Sidebar.Tab>
+          </DefaultSidebar>
           <Footer>
             <p aria-live="polite" className="thanodi-whiteboard-status">
               {saving ? (
@@ -1368,6 +2036,8 @@ export default function WhiteboardCanvas({
         contentCount={sectionContentCount}
         onDelete={deleteSection}
         onAddPage={addPage}
+        onUpload={pickUpload}
+        onExport={setExporting}
         full={full}
         onToggleFull={onToggleFull}
       />
@@ -1385,6 +2055,50 @@ export default function WhiteboardCanvas({
           <p className="max-w-72 text-xs text-muted-foreground">It&rsquo;ll be back when they show it again.</p>
         </div>
       ) : null}
+      <input
+        ref={uploadInput}
+        type="file"
+        hidden
+        accept="application/pdf,.pdf,image/*,.excalidraw"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          // Cleared, so choosing the same file again still opens it.
+          event.currentTarget.value = "";
+          if (file) upload(file, { private: uploadPrivate.current });
+        }}
+      />
+      <PagePickerDialog request={pageRequest} onDone={() => setPageRequest(null)} />
+      <ExportDialog
+        section={exporting}
+        currentPage={exporting?.id === currentSection ? currentPage : 0}
+        canCopy={canCopyImage()}
+        onClose={() => setExporting(null)}
+        onExport={(choice) => (exporting ? exportChosen(exporting, choice) : Promise.resolve())}
+      />
+      <Dialog open={clearing} onOpenChange={setClearing}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reset the canvas?</DialogTitle>
+            <DialogDescription>
+              Everything drawn in &ldquo;{currentRecord?.name ?? "this section"}&rdquo; is deleted
+              {currentRecord?.private ? "" : " for both of you"}. Uploaded pages stay, and Undo
+              brings it back.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                clearSection();
+                setClearing(false);
+              }}
+            >
+              Reset canvas
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={deletingPage !== null} onOpenChange={(open) => !open && setDeletingPage(null)}>
         <DialogContent>
           <DialogHeader>
