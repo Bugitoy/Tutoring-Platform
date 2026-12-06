@@ -8,7 +8,6 @@ import {
   MonitorUp,
   PhoneOff,
   Presentation,
-  Sparkles,
   Video,
   VideoOff,
 } from "lucide-react";
@@ -23,12 +22,10 @@ type CallControlsProps = {
   sharing: boolean;
   /** Hidden where the browser can't share its screen. */
   canShare: boolean;
-  showHelper: boolean;
   onToggleMute: () => void;
   onToggleVoiceOnly: () => void;
   onToggleCamera: () => void;
   onToggleShare: () => void;
-  onOpenHelper: () => void;
   onOpenChat: () => void;
   /** New chat messages, shown on Chat (and on Whiteboard on phones, which have no Chat button). */
   unread: number;
@@ -64,12 +61,10 @@ export function CallControls({
   cameraOff,
   sharing,
   canShare,
-  showHelper,
   onToggleMute,
   onToggleVoiceOnly,
   onToggleCamera,
   onToggleShare,
-  onOpenHelper,
   onOpenChat,
   unread,
   onToggleBoard,
@@ -145,12 +140,6 @@ export function CallControls({
           >
             <MonitorUp aria-hidden="true" className="size-5" />
             <span className={label}>{sharing ? "Stop sharing" : "Share screen"}</span>
-          </button>
-        ) : null}
-        {showHelper ? (
-          <button type="button" onClick={onOpenHelper} title="Ask AI helper" className={cn(control, iconOnly)}>
-            <Sparkles aria-hidden="true" className="size-5" />
-            <span className={label}>Ask AI helper</span>
           </button>
         ) : null}
         <LayoutPicker

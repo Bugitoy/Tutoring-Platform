@@ -6,7 +6,6 @@ import { RoomAudioRenderer, RoomContext } from "@livekit/components-react";
 import { Volume2, X } from "lucide-react";
 import { cn } from "cn";
 import { toast } from "sonner";
-import { StudyHelper } from "@/components/library/StudyHelper";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,7 +16,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { leaveLessonRoom, saveRoomQuality } from "@/lib/actions/room";
 import { startingQuality } from "@/lib/call";
 import { formatTime } from "@/lib/format";
@@ -90,8 +88,6 @@ export type LessonRoomProps = {
   savedQuality?: VideoQuality;
   board?: WhiteboardPage;
   goal?: string;
-  /** The study helper is a student tool (section 7.6). */
-  helper?: { workingOn: string; tutorName: string };
 };
 
 type NetworkInfo = EventTarget & { type?: string };
@@ -112,7 +108,7 @@ function subscribeNetwork(onChange: () => void): () => void {
 }
 
 export function LessonRoom(props: LessonRoomProps) {
-  const { lessonId, role, viewerId, start, end, now, remote, self, helper } = props;
+  const { lessonId, role, viewerId, start, end, now, remote, self } = props;
   const router = useRouter();
   // Nothing chosen yet: Data saver while the browser says it's on mobile data, Auto otherwise.
   const [chosenQuality, setChosenQuality] = useState<VideoQuality | undefined>(props.savedQuality);
@@ -168,7 +164,6 @@ export function LessonRoom(props: LessonRoomProps) {
   const drawerShown = layout === "video" && drawerOpen;
   // Esc closes the drawer, unless the whiteboard in it is fullscreen (Esc leaves that first).
   useEscapeKey(drawerShown && !board.full, () => setDrawerOpen(false));
-  const [helperOpen, setHelperOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leaving, startLeaving] = useTransition();
   const [sinceJoin, setSinceJoin] = useState(0);
@@ -382,12 +377,10 @@ export function LessonRoom(props: LessonRoomProps) {
       sharing={sharing}
       // Only where the browser can share its screen (phone browsers can't), in demo mode too.
       canShare={call.shareSupported}
-      showHelper={Boolean(helper)}
       onToggleMute={() => call.setMuted(!muted)}
       onToggleVoiceOnly={() => call.setVoiceOnly(!voiceOnly)}
       onToggleCamera={call.toggleCamera}
       onToggleShare={toggleShare}
-      onOpenHelper={() => setHelperOpen(true)}
       onOpenChat={openChat}
       unread={chat.unread}
       onToggleBoard={layout === "video" ? toggleBoardDrawer : undefined}
@@ -790,15 +783,6 @@ export function LessonRoom(props: LessonRoomProps) {
         </main>
 
         {video.full ? null : controls}
-
-        {helper ? (
-          <Sheet open={helperOpen} onOpenChange={setHelperOpen}>
-            <SheetContent side="right" className="w-full overflow-y-auto p-4 pt-12 sm:max-w-md">
-              <SheetTitle className="sr-only">Ask AI helper</SheetTitle>
-              <StudyHelper workingOn={helper.workingOn} tutorName={helper.tutorName} />
-            </SheetContent>
-          </Sheet>
-        ) : null}
 
         <Dialog open={leaveOpen} onOpenChange={setLeaveOpen}>
           <DialogContent>

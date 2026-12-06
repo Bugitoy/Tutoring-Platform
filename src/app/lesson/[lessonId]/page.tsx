@@ -11,7 +11,7 @@ import { getDemoSession } from "@/lib/data/profiles";
 import { getLessonRoom } from "@/lib/data/room";
 import { tutorShortName } from "@/lib/format";
 import { isCallConfigured, lessonCallIdentities } from "@/lib/livekit";
-import { courseLabel, subjectShort } from "@/lib/lessonStatus";
+import { courseLabel } from "@/lib/lessonStatus";
 import { subjectName } from "@/lib/matching";
 import { lessonEndIso, lessonPhase, roomAccess, roomRoleParam } from "@/lib/room";
 import type { Role } from "@/lib/types";
@@ -116,14 +116,6 @@ async function Room({
         savedQuality={isTutor ? undefined : student.preferences?.videoQuality}
         board={board}
         goal={lesson.goal}
-        helper={
-          isTutor
-            ? undefined
-            : {
-                workingOn: `${subjectShort(lesson.curriculumId, lesson.subjectId)} · ${lesson.title}`,
-                tutorName: tutor.fullName,
-              }
-        }
       />
     </>
   );
