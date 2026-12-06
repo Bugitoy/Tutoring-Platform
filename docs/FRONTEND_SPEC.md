@@ -37,7 +37,7 @@
 
 ### 0.1 Rules for the agent
 
-1. **Build the UI against mock data first.** Do not connect Supabase, Stream Video or a payment
+1. **Build the UI against mock data first.** Do not connect Supabase, LiveKit or a payment
    provider yet. Put every read and write behind the functions in `src/lib/data/` (section 10.3),
    so real services can replace the mocks later without touching components.
 2. **Use the design tokens in section 3. Never hard-code colours** in components. Every colour comes
@@ -100,7 +100,9 @@ can also find and pay for tutors themselves.
 - **Video is the core, voice is the fallback.** The live lesson defaults to video. Voice-only and
   data-saver modes are always one tap away, because mobile data in Botswana is expensive.
 - **Parents can see everything for under-18s.** Messages between a child and a tutor stay on the
-  platform and are visible to the linked parent. Phone numbers and outside links are hidden.
+  platform and are visible to the linked parent. Chats don't hide phone numbers, emails or links
+  (a tutor could say a number out loud or write it on the whiteboard anyway); the community still
+  blocks contact details in public questions and answers.
 - **Card payments only (Visa/Mastercard)** in v1. Mobile money comes later.
 - **Web-first, phone-friendly.** Tutors mostly use laptops, while students and parents often use
   phones. Every screen must work at 360px wide.
@@ -134,7 +136,7 @@ can also find and pay for tutors themselves.
 | Font | **Plus Jakarta Sans** via `next/font/google` | Weights 400, 500, 600, 700 |
 | Charts | shadcn `chart` (Recharts) | Only used on Tutor · Earnings |
 | Whiteboard | **Excalidraw** (`@excalidraw/excalidraw`) | Loaded with `next/dynamic`, client-only, lesson page only |
-| Video (later) | **Stream Video React SDK** | v1 frontend uses a mock `VideoStage` (section 7.1) |
+| Video | **LiveKit** (`livekit-client`, `@livekit/components-react`, `livekit-server-sdk`) | Replaced Stream (decided 4 Dec 2026). Without LiveKit keys, or with `?call=demo`, `VideoStage` shows the designed placeholders (section 7.1) |
 | Backend (later) | Supabase | Not connected in this phase |
 | Toasts | shadcn `sonner` | |
 | Dates | `date-fns` + `date-fns-tz` | Time zone `Africa/Gaborone` |
@@ -309,7 +311,7 @@ hashing the user id.
 | `--room-text` | `#E6EAF2` | Text |
 | `--room-muted` | `#9AA6B8` | Secondary text |
 | `--room-good` | `#7DD3A8` | Good connection, speaking ring |
-| `--room-fair` | `#F2C14E` | Fair connection |
+| `--room-fair` | `#F2C14E` | Weak connection, reconnecting |
 
 ### 3.2 Typography
 
@@ -884,10 +886,110 @@ it must feel fast, clear and calm.
 │ ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒   │ │  x² − 5x + 6 = 0 …                 │ │
 │ [🎤 Ms. Kagiso Molefe]      [▮▮▮ Good connection]│ └───────────────────────────────────┘ │
 ├──────────────────────────────────────────────┴───────────────────────────────────────┤
-│   [🎤]  [📹 Switch to voice only]  [Share screen]  [✨ Ask AI helper]  [Chat]  [Leave]│
+│   [🎤]  [📹]  [〰 Voice only]  [Share screen]  [✨ Ask AI helper]  [Chat]  [Leave]    │
 └──────────────────────────────────────────────────────────────────────────────────────┘
-   video column: flex 999 1 560px, min-height 560     tools column: flex 1 1 420px, light
+   video column: flex 999 1 560px, min-height 560     tools column: flex 1 1 40%, light
 ```
+
+**Your layout** (the **Layout** button in the call controls; on phones, the round button next to the
+timer in the header; `LayoutPicker`, `src/lib/roomLayout.ts`). A popover titled "Layout" ("Only your
+screen changes.") offers three, each with a small picture of the room. It's each person's own choice,
+kept in this browser (`thanodi:room-layout`); the other person's room doesn't change.
+- **Side by side only where it really is** (a wide, landscape window, the `room-wide` variant:
+  1280px and 5:4; `useSideBySideFits`, `layoutsFor`, `layoutOn`). On phones, tablets and smaller
+  windows it would stack the video above the board, which is what board focus does, with the board
+  bigger, so the popover offers only board focus and video focus there, and side by side saved (it's
+  the default) shows as board focus. A 13" iPad Pro on its side (1366×1024) still has it. Nor on
+  wide, short windows under 1312px (3:2 or wider, like a Nest Hub Max at 1280×800 or a 1280×720
+  laptop window): board focus there already has the call in a column beside the board
+  (`board-side`), which looked the same as side by side.
+- **Side by side** (the default): as described below, by window shape. On a wide window there's a
+  **bar between the video and the tools**: drag it (the video gets 30% to 75% of the width; 60% to
+  start, kept in `thanodi:room-video-share`), or focus it and use the arrow keys (5% a step; Home and
+  End for the limits); double-click resets it. It's a `role="separator"` labelled "Resize the video
+  and the whiteboard". Dragging doesn't refit the board: the page stays in view.
+  The two cameras are in **tiles of the same size** (`VideoStage` `stacked`): the other person's on
+  top and yours below on a wide window, next to each other (theirs first) where the video is above
+  the tools. Their tile has their name, the connection tag and the stage buttons (pop out, ⛶; on a
+  phone, the quality badge and ⛶ in its top right); yours has "You (name)". Whoever is speaking gets
+  a green ring. A shared screen goes back to the big stage with the small tiles (it needs the room),
+  and so do voice only, video focus and video fullscreen.
+- **Board focus:** the tools fill the room (header and call controls stay). Choosing it opens the
+  Whiteboard tab, even if Chat or Lesson notes was showing. The call is in small
+  tiles over the whiteboard (`BoardCallDock`, `place="room"`): the other person (or their shared
+  screen, never cropped) on top and you below, the same size; drag them anywhere on the board with ✥
+  (or focus it and use the arrow keys, Shift for bigger steps; they stay inside the board) or shrink
+  them to a chip; **Fullscreen video**; **Pop out video**; new chat messages. They start at the **top
+  right, just below the board's toolbar**. Where you drag them, and whether they're shrunk, is kept in
+  this browser (`thanodi:room-dock`, `thanodi:room-dock-small`) and shared with the fullscreen board's
+  tiles, so changing layout, going fullscreen or coming back to the lesson doesn't move them. The
+  place is kept as a share of the room they can move in (`dockShare`), not pixels: dragged to the
+  bottom right, they're bottom right on a board of any size. That's on windows at least **1312px**
+  wide (the `board-roomy` variant), where an A4 landscape page at 100% leaves room beside it.
+  **Narrower** (phones, tablets, smaller computer windows), floating tiles would cover the page, so
+  the tiles don't float: they sit side by side, the same size, above the Whiteboard / Chat / Notes tabs
+  (`CallStrip`, with a ⛶ on the other person's tile), so nothing covers the board. On a phone
+  they share the width. On bigger screens their size follows the window's height, two across and
+  centred, each up to half the width: big on a tall tablet (iPad mini upright 184px tall, iPad Air
+  219px, Surface Pro 245px, iPad Pro 13" 277px), smaller on a short laptop or landscape tablet
+  window (108-115px) so the board keeps its height. **A bar under the tiles** (a thin 56×4px line in
+  `--room-control`, brighter on hover and `--brand-sky` while dragged or focused, in a 24px-tall area
+  to grab; a `role="separator"` labelled "Resize the video") makes them bigger or smaller: drag it down or up,
+  or focus it and use the arrow keys (2% of the screen's height a step; Home and End for the limits);
+  double-click goes back to their own size. The size is the tiles' height as a share of the window's
+  height, 8% to 40% (`STRIP_TILE`, kept in `thanodi:room-strip`), so it suits a phone or tablet either
+  way up; they're as wide as 16:9 allows, two across at most, and taller than that once they're at
+  full width, the video filling them, cropped at the sides.
+  **Wide, short windows** below 1312px (at least 1024px wide and 3:2, like a Nest Hub; the
+  `board-side` variant) have the tiles **stacked in a column beside the tools** instead, filling its
+  height (`CallStrip` `direction="column"`, 22% of the window, 160-288px, until resized), since there the strip would take most of
+  the board's height and floating tiles would still cover the page (the board fits the page to its
+  width). **A bar between the board and the column** (the same thin line, 4×56px, in the gap between
+  them, which is 16px to grab; a vertical `role="separator"` labelled "Resize the video") makes the
+  column wider or narrower: drag it left or right, or focus it and use the arrow keys (left wider,
+  right narrower, 2% of the screen's width a step; Home and End for the limits); double-click goes
+  back to its own width. The width is a share of the window's (12% to 40%), saved in this browser
+  (`thanodi:room-column`; `CALL_COLUMN`, `parseCallColumn`, `callColumnAt`, `callColumnAfterKey`).
+  A phone on its side has it too. While the call isn't
+  running, their tile says so ("Waiting for Ms. Molefe to join…"), with Rejoin when it helps. Small
+  tiles get smaller video from LiveKit (adaptive stream), which saves data.
+- **Video focus:** the video fills the room, with nothing over it. **Whiteboard** in the call
+  controls (on phones too) opens the tools on the Whiteboard tab: on a large screen (1024px and up)
+  beside the video, which gets narrower (half the room each to start), and Whiteboard, pressed
+  while they're open, closes them again. Between them, the same **bar** as side by side: drag it, or
+  focus it and use the arrow keys (5% a step; Home and End for the limits), so the video takes 30%
+  to 70% of the width; double-click goes back to half. Saved in this browser apart from side by
+  side's (`thanodi:room-focus-share`, `FOCUS_SHARE`), and kept when the tools close and open again; on phones and tablets they slide in from the right
+  and cover the whole screen, so the page gets the full width (no strip of video is left beside
+  it). × or Esc closes them. The Chat button opens them on the chat.
+- The whiteboard is never reloaded by changing layout (it keeps its place in the page), and its page
+  is fitted again to its new size. Side by side lets a tablet or computer page grow and scroll; board
+  and video focus fit the window exactly.
+
+**Video fullscreen** (⛶ at the bottom right of the video, or double-click the video; in board focus,
+**Fullscreen video** on the call tile): the video and the call controls fill the browser window, not
+the whole screen; Esc or the button brings the room back. The whiteboard's fullscreen and the video's
+are never on together.
+
+**Pop out video** (beside ⛶ on the video, and on the call tile; computers only, where the browser
+offers picture-in-picture: Chrome, Edge, Safari): the other person's video (or shared screen) in a
+small window that stays on top of your other tabs and windows, for looking at something else while
+still seeing them. Pressed again ("Put the video back"), or closed, it comes back; changing layout
+closes it.
+
+**Layout by window shape** (the `room-wide` variant in `globals.css`), side by side:
+- **Side by side** only when the window is at least **1280px wide and landscape (5:4 or wider)**. The
+  tools column takes the width the bar leaves it (40% to start) and always matches the video's height.
+- **Otherwise (640px and up) the tools go below the video**, as on phones. The video keeps a 16:9 shape,
+  at most 36% of the window height and never more than the window height minus 560px (at least
+  240px), and the tools fill the rest of the screen (at least 320px; shorter windows scroll). So a
+  narrow or tall window never gets a thin whiteboard or empty space under it, and tablets (iPad mini
+  768×1024 either way up, iPad Air 820×1180) fit without scrolling.
+- **Header below ~1000px:** the title keeps at least 12rem; the live badge, quality switch and data
+  note drop to a second row instead of squeezing it to "Ma…".
+- **Controls below 1024px:** Share screen, Ask AI helper and Chat show only their icon (the label
+  stays for screen readers and as a tooltip), so the controls fit one row on a tablet.
+- Whiteboard, chat and notes are always the same size; a long chat scrolls inside.
 
 **Component tree:**
 
@@ -914,46 +1016,378 @@ flowchart TD
 
     | Selection | Note |
     | --- | --- |
-    | HD | "HD video · est. 1.2 GB per hour" |
-    | Auto (default) | "Auto quality · adjusts to your connection" |
-    | Data saver | "Data saver · est. 300 MB per hour" |
-    | Voice only | "Voice only · est. 40 MB per hour" |
+    | HD | "HD video · est. up to 3.2 GB per hour" |
+    | Auto | "Auto quality · est. up to 1.4 GB per hour" |
+    | Data saver | "Data saver · est. up to 420 MB per hour" |
+    | Voice only | "Voice only · est. 55 MB per hour" |
 
-    These figures are **estimates** and live in a config constant.
+    These figures are **estimates** and live in a config constant (`DATA_ESTIMATES` in
+    `src/config/room.ts`). They're upper bounds for both ways together, as a data plan counts them,
+    measured with the dev-only `[call-stats]` console readout. You upload every level up to the one the
+    other person watches (LiveKit keeps the lower ones ready for a quick step down), so you use less
+    when they choose a lower mode, go voice only or turn their video off.
+  - The mic uses LiveKit's speech setting (24 kbps), not its default music setting (48 kbps): about
+    half the audio data in every mode, and voices stay clear.
+  - While video is arriving, the note also says the size you're receiving now, as YouTube does:
+    "Auto quality · 480p now · est. up to 1.4 GB per hour". It's read from the other person's video
+    every 2 seconds and rounded to the nearest ladder level.
+  - **Each mode is a ceiling on one quality ladder** (`QUALITY_LADDER`: 1080p, 720p, 480p, 360p,
+    240p). Below its ceiling, video slides down when the connection drops and back up when it
+    recovers. Your mode caps both what you send and what you receive.
+
+    | Mode | Ceiling | Levels sent |
+    | --- | --- | --- |
+    | HD | 1080p on computers (as far as the webcam goes), 720p on phones | ceiling plus the next two levels down |
+    | Auto | 720p | 720p · 480p · 360p |
+    | Data saver | 480p | 480p · 240p (LiveKit sends a third level only from 960 px wide) |
+    | Voice only | no video | none; the other person's video is paused |
+
+  - **Starting quality:** someone who hasn't chosen one starts on Data saver when the browser reports
+    mobile data (Android Chrome), and on Auto otherwise. Choosing a quality in the room saves it to
+    the student's profile. Tutors follow the same starting rule. HD is only used when picked.
 
 **Video stage (video mode):**
-- The remote participant fills the area. Use a placeholder silhouette until Stream is wired up.
+- The remote participant fills the area. Use a placeholder silhouette while there's no video (demo mode, joining, camera off).
 - **Self view:** a 220×140 tile in the top-right corner with a 2px `--room-bg` border, labelled "You (Neo)".
 - **Bottom-left name tag:** a mic icon in `--room-good` and the name, on `rgba(11,18,32,0.8)`.
-- **Bottom-right connection badge:** a signal icon and "Good connection" (or "Fair connection" in `--room-fair`).
+- **Bottom-right connection badge:** a signal icon and LiveKit's measured connection quality:
+  "Excellent connection" or "Good connection" (icon in `--room-good`), "Weak connection" or
+  "Reconnecting…" (icon in `--room-fair`). Demo mode guesses from the browser's network estimate.
+- **Weak-connection prompt:** if the connection stays weak for 15 seconds while video is on, a toast
+  says "Your connection is weak." and, on a second line, "Switch to voice only?", with a **Switch to voice only** action. It
+  shows once per weak spell and never switches by itself.
 
 **Voice-only stage** (shown when "Switch to voice only" is on):
 - Two 140px avatar circles with initials. The person speaking has a 4px `--room-good` ring and the
   label "Speaking"; the other shows "Listening".
 - Text below: **"Voice-only mode"** and "Video is paused to save data. The whiteboard and chat keep
   working. Turn your camera back on any time."
-- Switching to voice only also shows the quality data note "Voice only · est. 40 MB per hour".
+- Switching to voice only also shows the quality data note "Voice only · est. 55 MB per hour".
 - Choosing any quality option turns video back on.
+- **Screen sharing:** the other person's shared screen fills the stage, never cropped, with the tag
+  "Ms. Molefe is sharing their screen" top left. Their camera moves to a small tile above your self
+  view; on a phone only their tile shows. Your own share isn't shown back to you; the tag "You’re
+  sharing your screen" says it's on. Stopping from the browser's own "Stop sharing" bar works the
+  same as the button. Closing the picker without a choice does nothing; a share blocked by the
+  computer says "Your computer blocked screen sharing. Allow it for your browser in system
+  settings." Screens are sent sharp (up to 1080p) at 5 frames a second, capped at 500 kbps; a still
+  screen uses about 100 kbps (about 45 MB per hour). Voice only pauses a shared screen too and says
+  "Ms. Molefe is sharing their screen. Turn your camera back on to see it."
+- Voice only is personal and immediate: it never asks the other person and never switches them.
+  Their video area shows "Neo switched to voice only" under the silhouette until you turn video back
+  on. The app sends the state over the call's data channel (topic `call-mode`) and sends it again
+  when they join or rejoin.
 
 **Tools column** (light, `--card`, radius 16px):
 - Tabs: **Whiteboard**, **Chat · 2** (unread count), **Lesson notes**.
-- Whiteboard toolbar: pen (selected), text, shapes, graph paper, a divider, three ink colours
-  (`#0F172A`, `#1D5FA8`, `#C2410C`) and, on the right, "Saved to lesson notes" in muted text.
-- The canvas has a grid-paper background (24px grid of `#EEF2F7` lines) and shows a cursor label
-  ("Ms. Molefe") where the other person is drawing.
-- Implement with Excalidraw: hide its default UI chrome where possible and map these tools onto it.
-  Load it with `dynamic(() => import(...), { ssr: false })`.
+- **The whiteboard is Excalidraw with its own interface**, restyled in Thanodi's colours and font
+  (`whiteboard.css`: its `--color-primary` variables, `--card` panels, `--border` borders). It's
+  loaded with `dynamic(() => import(...), { ssr: false })`. Its colour palette can't be changed, so
+  its own inks are used.
+  - **Toolbar** (top): lock tool, hand, select, rectangle, diamond, ellipse, arrow, line, pen,
+    text, image, eraser, and **More tools** (frame, web embed, laser pointer, Mermaid to
+    Excalidraw). Excalidraw's AI text-to-diagram is left out: it needs Excalidraw's paid server.
+  - **Style panel**, shown by Excalidraw while a drawing tool is picked or something is selected.
+    It drops down under the tool you're using (Select, when something is selected), below the
+    toolbar and its hint line and kept inside the board, rather than down the left over the
+    working. It closes when you tap the board, and stays closed while you draw (also after a shape,
+    when Excalidraw selects it). Tapping the tool you're using closes or opens it. It opens again
+    when you pick a tool (toolbar or keyboard), or select something after deselecting. A long panel scrolls without a scroll bar. Phones
+    and narrow tablets keep Excalidraw's own
+    palette button and pop-up. In it: stroke and fill colours,
+    fill style, stroke width and style (solid, dashed, dotted), sloppiness, edges, arrowheads and
+    arrow type (straight, curved, elbow), font and alignment for text, opacity, layers, align and
+    distribute, duplicate, delete, group, link and lock.
+  - **Menu** (☰): open a saved board, save to a file, export (PNG, SVG, clipboard), **Library**, find on
+    canvas, clear the board, dark theme, and canvas background. (Graph paper is no longer a switch
+    here: each section has its paper, below.)
+  - **Footer:** zoom out, zoom level, zoom in, undo and redo on the left; on the right, a small
+    white pill, the ? button's height, with a cloud-and-tick icon and "Saved to lesson notes" (a
+    spinner and "Saving…" while saving), then **?**, which opens Help (keyboard shortcuts) and isn't
+    repeated in the menu. Phones get Excalidraw's compact layout, with no footer.
+  - **Right-click menu** (long-press on touch): placed against the window like a normal
+    right-click menu, so it can reach past the board's edges; it opens upwards when there's no room
+    below and always fits on screen. (Excalidraw's own fitting assumes the board starts at the top
+    of the page; with ours lower down, the menu ran off the bottom and scrolled the board out of
+    place.) The board can't be scrolled inside its card (`overflow: clip`).
+  - **Library** (in the menu) opens Excalidraw's side panel on its Library tab: your own shapes,
+    and "Browse libraries" for community libraries. **Find on canvas** (also Ctrl+F) opens the same
+    panel on its Search tab. Excalidraw's separate Library button is hidden: the menu has it.
+  - **Pinning the panel:** its pin button keeps it beside the board, for people who use the library
+    a lot, with no extra buttons on the board. It can be pinned when the board is wider than 900 px
+    (`PIN_PANEL_FROM_PX`; Excalidraw's own 1229 px would rule out most laptops inside the lesson
+    card). The pin is remembered in this browser (`thanodi:whiteboard-pinned-panel`): next lesson
+    the panel opens pinned on the tab you left it on, or, if you closed it, opens pinned from the
+    menu. Unpinning forgets it. On a narrower board the pin is kept but the panel doesn't open by
+    itself.
+  - Phones and narrow tablets get Excalidraw's compact touch layout (toolbar at the top, menu,
+    style and undo at the bottom).
+- The board opens on the pen, showing its first page.
+- **Sections and pages** (`src/lib/sections.ts`, `SectionBar`, `SheetOverlay`), like OneNote: the
+  tabs under the board are **sections**, and **each section is its own board**. Only the section
+  you're in is on Excalidraw's canvas; the others wait in the `BoardStore`, and going to a section
+  swaps its elements in. Excalidraw's Frame tool is just a frame.
+  - The lesson's starting board is section 1, one A4 landscape page, named after the lesson topic
+    ("Quadratic equations"); a lesson without one starts with an empty "Section 1".
+  - **Pages:** a section's pages are stacked downwards on a **plain grey desk**, 40 px apart, all
+    the section's size. Each has a small **"Page 2 of 3 ⋯"** label under it (when the gap is tall
+    enough on screen), whose menu has **Delete page**. **+ Add page** sits under the last page, and
+    is also in the section's ⋯ menu (a phone's board is too short to show it often). Up to 50 pages.
+  - **Cut off at the edge:** the desk is solid and lies over the drawing (an SVG with a hole per
+    page, under Excalidraw's selection and toolbar), so anything past a page's edge, or in the gap
+    between pages, is hidden but not deleted; while selected, its outline still shows, so it can be
+    dragged back. The paper only shows on the pages. Each page has a thin edge and a soft shadow.
+  - **Endless** sections have no pages, desk or edges: the open board, for brainstorming and big
+    diagrams. Going to one shows its drawing (or its start, when empty). Excalidraw's "Scroll back
+    to content" only shows in Endless sections.
+  - **Section bar** under the board: a tab per section, in the order they were added; the one you're
+    in is highlighted (`aria-current="page"`) and scrolled into sight, and the other person's
+    section has a small dot in their pointer's colour ("Ms. Molefe is in this section"). A section
+    you haven't renamed is "Section n" for its place in the bar.
+  - Tapping a tab goes to that section's first page: its width fits the board, between 60% and 100%
+    zoom, and you see its top just under the toolbar. On a narrow board, or for a very wide page,
+    it's shown from its left edge.
+  - **Which page you're on** is the one filling most of the board's height, updated as you scroll.
+  - **Kept in view, like a document** (`clampScroll`): in a section with pages you can't scroll
+    away from them, whether by wheel, the hand tool, zooming or resizing. Across, pages narrower than
+    the board are centred and don't move; wider ones (zoomed in) scroll only until each edge is
+    24 px from the board's side. Down, the first page's top stops just under the toolbar (96 px)
+    and the last page's bottom 120 px above the board's bottom, leaving room for its label and
+    **+ Add page** above the zoom and undo buttons. Zoomed out until every page fits, the pages stay
+    put: centred, at the top. Endless sections scroll freely.
+  - **+ Add section** (just **+** on phones) opens a small **New section** panel: **A4 landscape**
+    (800 × 566, the default), **A4 portrait** (566 × 800), **Square** (700 × 700), **Custom** (each
+    page's width × height, from 300 to 3000; out of range disables the button) or **Endless**; then
+    its **Paper** (Blank, Lined, Graph) and, for lined or graph paper, **Line spacing** or **Square
+    size** (Small, Medium, Large). Each group has a small visible heading. Above the Add button, a
+    **preview** (`PaperPreview`): the page on the grey desk, to scale, with its paper, so a smaller
+    spacing shows more lines or squares; an Endless section's paper fills it, with no page edge
+    (`role="img"`, labelled "Preview: A4 landscape page on lined paper, large line spacing"). On a
+    short screen the panel scrolls. It starts on the kind and
+    paper you picked last (kept in this browser, `thanodi:whiteboard-section-choice`; changing a
+    section's paper from its ⋯ counts too), so adding another is one more tap: "Add another A4
+    landscape section". The new section goes at
+    the end of the bar, with one empty page, and you go to it.
+  - **⋯** on the current section: **Rename** (or double-click the tab; up to 40 characters), **Add
+    page**, **Paper ›** (shows the current one, "Graph, medium"; a submenu of Blank / Lined / Graph
+    and, unless blank, Small / Medium / Large with their sizes in px) and **Delete section**. Deleting a section with anything in it asks first ("Everything in
+    this section, on all its pages, is deleted for both of you. You'll have 10 seconds to undo it.").
+    Ctrl+Z can't bring a section back, so a toast ("“Question 2” deleted") has an **Undo** button for
+    10 seconds. The last section can't be deleted. After deleting, you see the section before it.
+  - **Deleting a page:** everything on it goes, and what's below moves up a page (an element belongs
+    to the page its top is on; a label in a shape goes with its shape). It asks first if anything
+    is on it ("Everything on this page is deleted for both of you, and the pages below move up"),
+    and its toast ("Page 2 of “Quadratic equations” deleted") has **Undo** for 10 seconds. A
+    section's last page can't be deleted.
+  - **Undo is per visit:** Ctrl+Z works as usual in the section you're in, and starts afresh when you
+    go to another section (Excalidraw's undo can't follow elements swapped in and out). Excalidraw's
+    Undo button is refreshed then (clearing its history doesn't tell it).
+  - **Open, Save, Export image, Reset the canvas and Find on canvas** work on the section you're in.
+    Exports that stop at the page edge, and a whole-lesson PDF, come in Stage 5c.5.
+  - Not yet: small section previews in the bar.
+- **The board's floating buttons** (☰ menu, zoom, undo and redo, ?) are white, without a border, with
+  a soft shadow, like the main toolbar (Excalidraw's own lavender-grey looked washed out on the
+  desk). Disabled undo and redo stay pale.
+- **Fullscreen** (⛶ at the right end of the section bar; `useFullscreen`, `BoardCallDock`): the board
+  and its section bar fill the **browser window** (the Thanodi tab), not the whole screen: no
+  browser fullscreen, so your other tabs and windows stay where they are. Esc or the button brings
+  the room back (Esc is left alone while you're typing, or when a menu or dialog uses it to close),
+  and the page you're on is fitted to the new size each way. Your own choice: the other person's room doesn't change.
+  - **The call stays with you:** a floating tile of the other person (their camera, or their shared
+    screen; their initials with a green speaking ring when there's no video or in voice only) with
+    one of you below it, the same size, starting at the top right below the toolbar (or where you last
+    put them, in any layout); with **mic**, **camera off**
+    (disabled in voice only), **pop out video**, **✥ move** (drag it anywhere on the board, or use
+    the arrow keys; it stays inside the board, also when the window gets smaller) and **shrink** (to
+    a chip with their initials and name). While the call isn't running, the tile says so.
+  - **Chat:** new messages show a "Chat · n" badge above the tile; tapping it leaves fullscreen and
+    opens the chat.
+  - **Following:** the student's board goes to whichever section the tutor moves to, including one
+    the tutor just added, and to the page the tutor is on within it (also one just added). If the
+    student looks at another page or section, **Back to Ms. Molefe's page** ("Back" on phones)
+    appears in the bar and following pauses until the student is on the tutor's page again. If the
+    tutor deletes the section you're in, you go to the section before it; Undo brings you both back.
+    The tutor's board never moves on its own. A student joining or rejoining lands on the tutor's
+    page. With **Follow me** off (board controls, below) the student moves freely, with no Back
+    button; turning it back on brings the student to the tutor's page.
+- **Board controls** (the tutor's board only; Stage 5c.4). The student sees what's happening, never
+  the controls.
+  - **Board controls** in the tutor's section bar (`SlidersHorizontal`; "Board controls" from 768px,
+    the icon only below) opens a menu headed "Neo's board" with three ticks, each with a line
+    saying what it does: **Lock the board** ("They can look and scroll, but not draw"), **Hide the
+    board from Neo** ("Their board is covered; what you draw waits") and **Follow me** ("Their
+    board goes to the page you're on", on by default). The menu stays open while ticking. The
+    button turns `--accent` with a lock and a crossed-out eye while those are on, so the tutor
+    doesn't forget them. They're kept in the tutor's tab through a reload (`sessionStorage`,
+    `thanodi:board-controls:<lesson id>`).
+  - **Locked:** the student's board is in Excalidraw's view mode (look, scroll, zoom; no toolbar),
+    with a pill at the top, "Ms. Molefe has locked the board" (`Lock`). The section bar loses + and
+    the section's ⋯, pages lose + Add page and their ⋯; sections can still be visited.
+  - **Hidden:** the student's board and section bar are covered (`--muted`, a crossed-out eye, "Ms.
+    Molefe has hidden the board for a moment", "It'll be back when they show it again."), under
+    the call tiles floating on the board. What was there is covered, not erased.
+  - **Private sections:** + has a **Private** tick for the tutor ("Only you see it, until you show
+    it to Neo. Good for a question or an answer."; the button reads "Add private … section"), and
+    the section's ⋯ has **Make private** or **Show to Neo**. A private tab has a crossed-out eye
+    (`EyeOff`) and its tooltip says only you can see it; unnamed ones are "Private 1", counted
+    apart, so shared sections have the same names on both boards. In a private section, **Show to
+    Neo** (primary) sits in the bar. Showing it sends the section and everything in it, and the
+    student goes to it if following. While the tutor is in a private section, the student stays
+    where they are and the bar says "Ms. Molefe is preparing a page" (`PencilLine`; "Preparing…" on
+    phones). Making a shared section private takes it off the student's board until it's shown.
+    The last section the student has can't be made private or deleted.
+- **Paper** belongs to the section (`paper` and `density` on its record), so both people see the
+  same, and either can change it; all its pages use it. New sections, and the lesson's first
+  section, are on medium graph paper until you pick another.
+  - **Graph:** Excalidraw's grid, 16, 24 or 32 px squares with a bolder line every 5; shapes snap to
+    the squares. Excalidraw's own grid shortcut (Ctrl+') doesn't change it: the section's paper is
+    put back. (The grid starts from the board's origin, so a page below the first may not start
+    exactly on a square.)
+  - **Lined:** a light blue line every 24, 32 or 40 px, two blank lines at each page's top, and a
+    red margin line 64 px from its left edge, like an exercise book. Drawn by `SheetOverlay` over
+    the drawing and blended into it (multiply; screen in the dark theme), so strokes keep their
+    colour; moves with scrolling and zooming; left out when zoomed out so far that the lines would
+    be under 5 px apart (the margin stays).
+  - **Blank:** neither.
+  - The paper only shows on the pages (the desk covers the rest), and across the whole board in an
+    Endless section (its margin 64 px right of where its first page would be).
+- **Shared with the other person:** every section and everything in it (images, embeds, frames,
+  Mermaid diagrams, library shapes), adding, renaming and deleting sections and pages, the canvas
+  background, opening a saved board, and clearing the board.
+  Each section's paper too.
+  **Your own:** dark theme, zoom and your library.
+- **The other person's pointer** is drawn by Excalidraw as a collaborator: an arrow with their
+  name ("Ms. Molefe"), and their **laser pointer trail** when they use it. It's hidden until they
+  move over the board, when their pointer leaves it or they leave the lesson, and while they're in
+  another section. Excalidraw picks a collaborator's colour from their id; the id used comes out a
+  light Thanodi blue. (Demo mode:
+  fixed beside the working.)
+- **Web embeds:** Excalidraw's own list (YouTube, Vimeo, Figma and others), plus Desmos, GeoGebra
+  and PhET simulations. Each person's embed runs on its own: moving it is shared, using it isn't.
+- **Library:** kept in your browser (`localStorage`). "Browse libraries" opens
+  libraries.excalidraw.com in a new tab, and "Add to Excalidraw" there sends that tab to
+  `/whiteboard-library`. That page passes the library to your lesson tab, which asks you to confirm
+  and adds it, so the lesson isn't opened twice.
+- **No command palette:** its dialog isn't in Excalidraw's package (only on excalidraw.com), so
+  its menu item did nothing and is left out.
+- Not yet: lasso selection. It's only in Excalidraw's pre-release builds, not the stable 0.18.1.
+
+**Live whiteboard** (`src/lib/board.ts`, `useBoardSync`):
+- Both people draw on the same board. Changes are sent as they happen (at most every 60 ms) as
+  LiveKit text streams on topic `board`: reliable, in order, compressed and chunked, so a long pen
+  stroke is never cut off. Only elements whose version changed are sent, deletions included.
+- **Each change says which section it's for** (`changes` carries `section`). Changes for the section
+  you're in are merged onto the canvas; changes for another go into the `BoardStore`, for when you
+  go there. Before another section is swapped in, what's on the canvas is copied into the store and
+  sent.
+- **Sections are versioned records** (id, name, place in the order, page size, endless, number of
+  pages, deleted, version, nonce), sent as a `sections` message when added, renamed, deleted,
+  brought back, or given a page more or less. Records are merged like elements: the higher version
+  wins, and on a tie the lower nonce, so both sides agree. Section ids are random, so two people
+  adding a section at the same moment get two (Section 3 and Section 4); two adding a page to the
+  same section at once get one new page. Incoming records are checked (sizes from 300 to 3000, 1 to
+  50 pages, names up to 40 characters).
+- **Deleting a page** moves the elements below it up a page and deletes those on it, as ordinary
+  element changes, sent before the section's smaller page count, so nothing jumps.
+- The other side merges them with Excalidraw's `reconcileElements` (the newer version of each
+  element wins). Incoming elements with a malformed drawing-order key (`index`) have it cleared
+  first, so Excalidraw gives them a new one: Excalidraw only checks that keys are in order, and a
+  malformed one crashes the board later. Their changes stay out of your undo history and don't show "Saving…".
+- The lesson's starting board uses fixed element ids, so both sides start from the same elements.
+- **Joining or rejoining** (or reconnecting): you ask the other person for the whole board (`full`:
+  every section record and every section's elements), so you see everything drawn while you were
+  away.
+- **Images** go as their own `files` message (the picture as a data URL; only `image/*` files are
+  accepted), before the element that shows them. **The background** goes as a `background` message.
+- **The tutor's board decides what the student gets** (`forStudent`, `fromStudent` in `board.ts`):
+  - Everything the tutor's board sends passes `forStudent`: no private section's record, elements or
+    images, and no place in one (the student gets `where: null, preparing: true`); while the board
+    is hidden, nothing on it goes, only the controls and where the tutor is. The tutor's pointer
+    isn't sent while hidden or in a private section.
+  - Everything the student's board sends passes `fromStudent` on the tutor's side: its changes,
+    sections, images and background are ignored while the board is locked or hidden; only the
+    tutor sets the controls; a whole board is taken only in answer to the tutor's own request (the
+    tutor just joined), without the student's idea of the controls. So a student's browser can't
+    get round them.
+  - The controls go as a `controls` message when they change, to a student who joins (with the
+    whole board, and on their own while it's hidden), and when the tutor joins. Showing the board
+    again sends the whole board; showing a private section sends it as a `full` message with just
+    that section.
+  - Known limit (until the board is stored): private sections live only in the tutor's tab, so a
+    tutor who reloads loses them.
+- **Opening a saved board** replaces the section's elements without deleting them, so elements that
+  vanish are sent as deletions (and kept in the store, so a newcomer's whole board removes them too).
+- The pointer goes on the lossy data channel (topic `board-pointer`), about 10 times a second, or
+  30 while the laser is drawing a trail.
+- **Where you are** (section and page) goes as a `where` message when it changes (null when you
+  leave), and with `sync-request` and the `full` reply, so following works straight after joining.
+  If the tutor's section or page hasn't arrived yet (one just added), the student's board goes there
+  when it does.
+- TODO(spec): the board isn't stored yet. If both people leave, it starts again from the lesson's
+  starting board; saving it, and the after-class PDF, need the backend.
+
+**Lesson chat (live):**
+- **Nothing is hidden here**, like the chat in Google Meet: phone numbers, emails and links arrive as
+  typed. Web addresses and emails are clickable (see Messages).
+- The server still saves every message. The other side never receives text over the call.
+- Each bubble has the sender's name above it in small muted text: "You" for your own, the other
+  person's short name ("Neo", "Ms. Molefe") for theirs.
+- **Tutors can share documents** with a paperclip button (`aria-label` "Share a PDF or photo") to
+  the left of the message box. Students don't see it. PDFs and photos up to 10 MB, as in Messages.
+  The file shows as an attachment card (`AttachmentBubble`) with "Added to your Library · 210 KB"
+  for the student or "Added to Neo’s Library · 210 KB" for the tutor, counts as unread like a
+  message, and is added to the student's Library under "From tutors" ("Shared by … in a lesson").
+  TODO(spec): until there's file storage only the name and size are kept; the backend uploads the
+  file so it can be opened.
+- After a message is saved, the sender's app sends a "new message" ping over the call's data channel
+  (topic `chat`). The other side then fetches the chat from the server, which only gives it to the
+  lesson's own student and tutor.
+- New messages from the other person count up on the tab ("Chat · 1 unread") while the chat tab is
+  closed. With chat open they show straight away and are marked read.
+- The chat is fetched again each time the call goes live, so messages sent while you were away show
+  when you join or rejoin.
 
 **Call controls (bottom, centred, wrapping):**
 
 | Control | Look | Behaviour |
 | --- | --- | --- |
 | Mic | 52×52 square | `aria-label` "Mute microphone" / "Unmute microphone". Muted = `--destructive` background. |
-| Camera | 52px tall, with label | "Switch to voice only" ⇄ "Turn camera on". In voice-only mode the background is `--brand-sky`. |
-| Share screen | 52px tall | Starts screen sharing |
+| Camera | 52×52 square | Your camera only: `aria-label` "Turn camera off" / "Turn camera on" (`Video` / `VideoOff`). Off = `--destructive` background. The other person's video keeps coming; your tile shows a person silhouette (`User`), as it does while a camera is starting. Disabled in voice only (the camera is already off; its tooltip says to turn voice only off). |
+| Voice only | 52px tall, with label (`AudioLines`) | A toggle (`aria-pressed`): pauses video both ways to save data, camera included (the voice-only stage). On = `--brand-sky` background. |
+| Share screen | 52px tall | Opens the browser's picker and shares the chosen tab, window or screen; reads "Stop sharing" (in `--brand-sky`) while sharing. Hidden where the browser can't share (most phones) |
 | Ask AI helper | 52px tall | Opens a side sheet with the study helper (section 7.6) |
-| Chat | 52px tall | Switches the tools tab to Chat |
-| Leave lesson | Destructive, 52px tall | Opens a confirm dialog, then goes to the role's lesson page. For the tutor it goes to the after-class report. |
+| Layout | 52px tall, icon only below 1024px | Opens the Layout popover (side by side, board focus, video focus) |
+| Whiteboard | 52px tall (`Presentation`), video focus only | A toggle (`aria-pressed`, `--brand-sky` while open): opens the whiteboard and chat on the Whiteboard tab (leaving video fullscreen), or closes them. On phones a button between voice only and leave, with the number of new messages, since phones have no Chat button; voice only is then an icon, so the row fits a 320px phone. |
+| Chat | 52px tall | Switches the tools tab to Chat (leaving fullscreen; in video focus, opening the side drawer). The number of new messages on its corner. |
+
+On phones the controls are a row of 56px square buttons with rounded corners (16px, like the larger
+screens' row; 48px with 20px icons below 380px wide, like an iPhone SE, so the board keeps more of the screen): mic, camera, voice only (a wide button with its label, or
+only its icon in video focus), Whiteboard in video focus, leave.
+
+Share screen, Ask AI helper, Layout, Whiteboard and Chat show only their icon below 1024px, and in
+video focus (with Whiteboard in the row too) below 1280px, so the row stays on one line from an
+iPad mini (744px) up; the buttons are 12px apart, 8px below 768px (an iPad mini). On phones they sit together in the centre, 16px apart (8px below 360px).
+| Leave lesson | Destructive, 52px tall | Opens a confirm dialog that says what leaving will do, then goes to the role's lesson page. For the tutor it goes to the after-class report once the lesson has started. Before the booked end time, leaving never ends the lesson: either person can rejoin, and whoever stays keeps the call. After the end time, the last person to leave ends it (decided 5 Dec 2026). Demo mode without LiveKit keeps the original rule: the tutor leaving ends the lesson. |
+
+**A phone on its side** (landscape, under 480px tall: the `phone-land` variant). The room is a grid:
+the phone header across the top on one line (title, then who and what, the timer, Layout), the room
+below it, and the phone's call controls in a **rail down the right** (mic, camera, voice only as an
+icon, leave, and Whiteboard in video focus; 48px buttons), so the board keeps the phone's
+height. Board focus puts the call tiles stacked in a column beside the board (`board-side`); fullscreen video keeps the rail beside it; the
+fullscreen whiteboard's floating tiles are phone-sized (128px wide). The board's 320px minimum
+height doesn't apply. It's tighter all round, with 12px kept at the bottom so nothing touches the
+edge: the Whiteboard / Chat / Lesson notes tabs are 32px tall in 12px text, the section bar 36px
+with 12px section names, and the chat (messages, message box, Send) and lesson notes use 12px text.
+
+**The whiteboard's phone toolbar** (Excalidraw's phone layout, on phones either way up;
+`whiteboard.css`): not Excalidraw's white strip across the bottom of the board but separate small
+white buttons, with the board showing (and taking taps) between them: ☰ menu and the style palette
+together on the left, then Duplicate and Delete while something is selected, and undo and redo in one
+pill on the right. The palette's panel opens above them in a card of its own. Excalidraw's tool bar
+along the top of the board is smaller and thinner there too: 28px buttons with 14px icons and 2px
+gaps (341×34px instead of 445×44px), 26px on phones under 380px wide and 22px under 340px, so it
+fits inside the board on every phone either way up, iPhone SE included. The lock and hand buttons
+beside it match.
 
 **Phone layout (< 640px)**, top to bottom:
 
@@ -962,17 +1396,20 @@ flowchart TD
 │ Quadratic equations  (● 24:13)│
 │ Ms. Kagiso Molefe · BGCSE …  │
 │ ┌──────────────────────────┐ │
-│ │▒▒▒▒ remote video ▒ ┌───┐ │ │  300px tall
-│ │▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒ │You│ │ │  self view 96×128
+│ │▒▒▒▒ remote video ▒ ┌───┐ │ │  300px tall (less on short phones)
+│ │▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒ │You│ │ │  self view 96×128 (smaller on short phones)
 │ │[Ms. Molefe] [Data saver on]│ │
 │ └──────────────────────────┘ │
-│ [Whiteboard][Chat][Notes]    │  44px tabs on --room-panel
+│ [Whiteboard][Chat][Notes]    │  36px tabs on --room-panel (44px bar)
 │ ┌──────────────────────────┐ │
 │ │ whiteboard (pinch zoom)  │ │  fills remaining height
 │ └──────────────────────────┘ │
 │  (🎤)  (📹)  [Voice only] (⏻)│  56px round buttons
 └──────────────────────────────┘
 ```
+
+Short phones such as the iPhone SE (375×667) keep the whiteboard usable: the video is
+`clamp(150px, 100dvh − 500px, 300px)` tall, and the self view shrinks with it (down to 72×96).
 
 **Rules:**
 - The **Join** button elsewhere in the app opens **10 minutes** before the start time. Before that it
@@ -1450,16 +1887,21 @@ new lesson selected.
   - The recipient sees **Accept and pay**, which opens checkout pre-filled.
   - The tutor composes offers with an **Offer a lesson time** button next to the input.
 
-**Composer:** an attach button, a text input and **Send**. Before sending, mask phone numbers, emails
-and URLs and show the note "Contact details are hidden to keep everyone safe."
+**Composer:** an attach button, a text input and **Send**. Messages are sent as typed: nothing is
+hidden.
+
+**Links:** web addresses (`https://…`, `www.…`, or a name ending in a common domain such as `.com` or
+`.bw`) and emails are clickable in Messages and the lesson chat, like Google Meet. They're underlined
+in the bubble's own text colour and open in a new tab (`rel="noopener noreferrer nofollow"`). Only
+`https://`, `http://` and `mailto:` links are made; a full stop or bracket after a link stays text.
 
 **Context aside, by viewer:**
 
 | Viewer | Context card | Safety note |
 | --- | --- | --- |
-| Parent | About this tutor | "**Kept on Thanodi.** Messages between tutors and your child are visible to you. Phone numbers and outside links are hidden automatically to keep everyone safe." |
-| Student | Your booking with Thato, including a "Waiting for Masego to pay" pill | "…Because you’re under 18, your linked parent can see your messages with tutors…" |
-| Tutor | About Neo | "…all lessons are booked and paid through Thanodi." |
+| Parent | About this tutor | "**Kept on Thanodi.** Messages between tutors and your child are visible to you." |
+| Student | Your booking with Thato, including a "Waiting for Masego to pay" pill | Under 18: "…Because you’re under 18, your linked parent can see your messages with tutors." 18 or over: "…Lessons are booked and paid through Thanodi." |
+| Tutor | About Neo | "…You message parents here, and all lessons are booked and paid through Thanodi." |
 
 **Phone:** show the thread list first. Selecting a thread shows the conversation full screen with a
 back button. The context aside goes into a sheet opened from an ⓘ button.
@@ -1502,7 +1944,8 @@ back button. The context aside goes into a sheet opened from an ⓘ button.
      - "Subjects I’m taking": the curriculum's subjects as toggle chips.
      - "My goals": rows of subject and target grade, plus **+ Add a goal**.
   3. **Lesson preferences:**
-     - Default video quality as tile radios: HD / **Auto** / Data saver.
+     - Default video quality as tile radios: HD / Auto / Data saver. Until the student picks one, no
+       tile is selected and a note says "Not chosen yet: Data saver on mobile data, Auto on Wi-Fi."
      - Checkboxes: "Remind me 30 minutes before each lesson", "Tell me when homework is due", "Show my
        name on the community leaderboard" (off by default).
   4. **Account & security:** Password → **Change password**; "Signed in on 2 devices" → **Sign out everywhere**.
@@ -1895,7 +2338,7 @@ stateDiagram-v2
   booked --> cancelled: cancelled ≥ 12 h before (refunded)
   booked --> live: tutor or student joins (opens 10 min before)
   booked --> missed: student never joins
-  live --> completed: lesson ends
+  live --> completed: last person leaves after the end time, or the end time passes with nobody in the call
   completed --> [*]
   missed --> [*]
   cancelled --> [*]
@@ -1905,6 +2348,8 @@ stateDiagram-v2
     report_due --> report_sent: tutor sends after-class report
   }
 ```
+
+The tutor can write and send the after-class report once the lesson's start time has passed, even while the lesson is still on; sending it doesn't close the room. It counts as due ("Report due", Reports to write) from the end time. A `booked` lesson past its end time shows as done in lists until the backend marks it `completed`.
 
 **Status to UI mapping (use one `lessonStatusView()` helper everywhere):**
 
@@ -2321,8 +2766,9 @@ components.
 
 Many users are on paid mobile data. Treat bytes as the user's money.
 
-- **Only the lesson room loads heavy libraries.** Excalidraw and the Stream SDK use `next/dynamic`
-  with `ssr: false`, imported only under `/lesson/*`.
+- **Only the lesson room loads heavy libraries.** Excalidraw uses `next/dynamic`
+  with `ssr: false`, imported only under `/lesson/*`. The LiveKit SDK is imported only by the lesson
+  room's components, so no other route loads it.
 - Use Server Components by default to keep client JavaScript small.
 - Images use `next/image` with explicit sizes. Avatars use initials, not photos, unless uploaded.
 - One font family with 4 weights, loaded through `next/font` (self-hosted, no layout shift).
@@ -2378,7 +2824,7 @@ Work in this order and finish each milestone before starting the next.
   and parent's reports show the new report (mock store in memory is fine).
 
 ### M5: Messages, payments, community, library, profiles
-- [ ] `MessagesLayout` for all three roles, with lesson offers, attachments and contact masking
+- [ ] `MessagesLayout` for all three roles, with lesson offers, attachments and clickable links
 - [ ] Payments for student and parent; Library with study helper; Community, Question, Leaderboard
 - [ ] Student and Parent profiles, with permission switches (locked ones disabled with hints)
 
