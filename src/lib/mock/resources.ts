@@ -233,3 +233,19 @@ export const LIBRARY_ITEMS: LibraryItem[] = [
   },
 ];
 
+
+/**
+ * The sample files behind the mock documents the whiteboard's Documents tab opens (public/samples,
+ * made by scripts/make-sample-documents.mjs), with their page counts.
+ * TODO(spec): the backend stores the real files and gives each document a signed URL.
+ */
+export const DOCUMENT_SAMPLES: Record<string, { url: string; pageCount: number }> = {
+  "res-factorising": { url: "/samples/res-factorising.pdf", pageCount: 3 },
+  "res-completing": { url: "/samples/res-completing.pdf", pageCount: 4 },
+  "res-parabola": { url: "/samples/res-parabola.png", pageCount: 1 },
+  "res-simultaneous": { url: "/samples/res-simultaneous.pdf", pageCount: 5 },
+  "res-exam": { url: "/samples/res-exam.pdf", pageCount: 2 },
+  "lib-forces-warmup": { url: "/samples/lib-forces-warmup.pdf", pageCount: 1 },
+  "lib-factorising-set": { url: "/samples/lib-factorising-set.pdf", pageCount: 4 },
+  "lib-physics-formulas": { url: "/samples/lib-physics-formulas.pdf", pageCount: 2 },
+};
