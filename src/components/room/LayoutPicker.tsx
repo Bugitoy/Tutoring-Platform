@@ -15,21 +15,30 @@ type LayoutPickerProps = {
   trigger: ReactElement;
   /** Show "Layout" next to the icon, or only to screen readers. */
   labelClassName?: string;
+  /** The icon's size (the phone's controls use a bigger one). */
+  iconClassName?: string;
   side?: "top" | "bottom";
 };
 
 /**
- * "Layout" in the call controls (and the phone's header): side by side, board focus or video focus,
+ * "Layout" in the call controls (at the bottom on phones too): side by side, board focus or video focus,
  * each with a small picture of the room. Your own choice, kept in this browser; the other person's
  * room doesn't change.
  */
-export function LayoutPicker({ layout, onChange, trigger, labelClassName, side = "top" }: LayoutPickerProps) {
+export function LayoutPicker({
+  layout,
+  onChange,
+  trigger,
+  labelClassName,
+  iconClassName = "size-5",
+  side = "top",
+}: LayoutPickerProps) {
   // Side by side only where it fits beside the board (see `layoutsFor`).
   const sideFits = useSideBySideFits();
   return (
     <Popover>
       <PopoverTrigger render={trigger} title="Layout">
-        <LayoutPanelLeft aria-hidden="true" className="size-5" />
+        <LayoutPanelLeft aria-hidden="true" className={iconClassName} />
         <span className={labelClassName}>Layout</span>
       </PopoverTrigger>
       <PopoverContent side={side} align="center" className="max-h-(--available-height) w-80 max-w-[calc(100vw-1rem)] gap-3 overflow-y-auto">

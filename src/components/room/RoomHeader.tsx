@@ -1,10 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { Logo } from "@/components/shell/Logo";
 import { dataNote } from "@/lib/room";
 import type { VideoQuality } from "@/lib/types";
-import { QualitySwitch } from "./QualitySwitch";
+import { QualityChip, QualitySwitch } from "./QualitySwitch";
 
 type RoomHeaderProps = {
   /** "Mathematics · Quadratics, part 2" */
@@ -20,11 +19,6 @@ type RoomHeaderProps = {
   /** "480p", the size of the other person's video arriving now. */
   receiving?: string;
   onQualityChange: (quality: VideoQuality) => void;
-  /**
-   * Phones (also on their side): the layout button, next to the timer (wider screens have it in the
-   * call controls).
-   */
-  phoneLayout?: ReactNode;
 };
 
 function LiveBadge({ elapsed, compact }: { elapsed: string; compact?: boolean }) {
@@ -50,7 +44,6 @@ export function RoomHeader({
   voiceOnly,
   receiving,
   onQualityChange,
-  phoneLayout,
 }: RoomHeaderProps) {
   return (
     <header className="border-room-control sm:border-b phone-land:col-span-2 phone-land:border-b-0">
@@ -60,9 +53,10 @@ export function RoomHeader({
           <h1 className="truncate text-lg font-bold phone-land:shrink-0 phone-land:text-base">{phoneTitle}</h1>
           <p className="truncate text-[13px] text-room-muted">{phoneSubline}</p>
         </div>
+        {/* The video quality, as a chip (the layout button is in the call controls at the bottom). */}
         <div className="flex shrink-0 items-center gap-2">
           <LiveBadge elapsed={elapsed} compact />
-          {phoneLayout}
+          <QualityChip quality={quality} voiceOnly={voiceOnly} receiving={receiving} onChange={onQualityChange} />
         </div>
       </div>
 

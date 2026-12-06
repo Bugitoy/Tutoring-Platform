@@ -57,7 +57,6 @@ import { BoardCallDock, CallStrip } from "./BoardCallDock";
 import { CallControls } from "./CallControls";
 import { LessonChat } from "./LessonChat";
 import { LessonTools, type ToolsTab } from "./LessonTools";
-import { LayoutPicker } from "./LayoutPicker";
 import { useSideBySideFits } from "./useSideBySideFits";
 import { RoomHeader } from "./RoomHeader";
 import { CAMERA_BLOCKED, useLessonCall, type CallMode } from "./useLessonCall";
@@ -381,7 +380,8 @@ export function LessonRoom(props: LessonRoomProps) {
       voiceOnly={voiceOnly}
       cameraOff={cameraOff}
       sharing={sharing}
-      canShare={props.call !== "live" || call.shareSupported}
+      // Only where the browser can share its screen (phone browsers can't), in demo mode too.
+      canShare={call.shareSupported}
       showHelper={Boolean(helper)}
       onToggleMute={() => call.setMuted(!muted)}
       onToggleVoiceOnly={() => call.setVoiceOnly(!voiceOnly)}
@@ -442,20 +442,6 @@ export function LessonRoom(props: LessonRoomProps) {
           voiceOnly={voiceOnly}
           receiving={call.receiving}
           onQualityChange={changeQuality}
-          phoneLayout={
-            <LayoutPicker
-              layout={layout}
-              onChange={changeLayout}
-              side="bottom"
-              trigger={
-                <button
-                  type="button"
-                  className="inline-flex size-9 items-center justify-center rounded-full bg-room-control text-room-text hover:bg-room-self"
-                />
-              }
-              labelClassName="sr-only"
-            />
-          }
         />
 
         {/*
