@@ -86,15 +86,15 @@ describe("live timer", () => {
 
 describe("quality and voice only", () => {
   it("shows the data note for the selection (section 7.1)", () => {
-    assert.equal(dataNote("hd", false), "HD video · est. up to 3.2 GB per hour");
-    assert.equal(dataNote("auto", false), "Auto quality · est. up to 1.4 GB per hour");
-    assert.equal(dataNote("data_saver", false), "Data saver · est. up to 420 MB per hour");
-    assert.equal(dataNote("hd", true), "Voice only · est. 55 MB per hour");
+    assert.equal(dataNote("hd", false), "HD video · up to 3.2 GB per hour");
+    assert.equal(dataNote("auto", false), "Auto quality · up to 1.4 GB per hour");
+    assert.equal(dataNote("data_saver", false), "Data saver · up to 420 MB per hour");
+    assert.equal(dataNote("hd", true), "Voice only · about 55 MB per hour");
   });
 
   it("adds the size arriving now, except in voice only", () => {
-    assert.equal(dataNote("auto", false, "480p"), "Auto quality · 480p now · est. up to 1.4 GB per hour");
-    assert.equal(dataNote("auto", true, "480p"), "Voice only · est. 55 MB per hour");
+    assert.equal(dataNote("auto", false, "480p"), "Auto quality · 480p now · up to 1.4 GB per hour");
+    assert.equal(dataNote("auto", true, "480p"), "Voice only · about 55 MB per hour");
   });
 
   it("labels the phone corner badge", () => {

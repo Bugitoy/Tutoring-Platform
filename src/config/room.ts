@@ -42,7 +42,7 @@ export const CALL_MODES: Record<VideoQuality, { ceiling: LadderP; phoneCeiling: 
  */
 export const SCREEN_SHARE = { width: 1920, height: 1080, maxFramerate: 5, maxBitrate: 500_000 } as const;
 
-/** "Auto quality · 480p now · est. up to 1.4 GB per hour" uses the name and the estimate. */
+/** "Auto quality · 480p now · up to 1.4 GB per hour" uses the name and the estimate. */
 export const MODE_NAMES: Record<RoomMode, string> = {
   hd: "HD video",
   auto: "Auto quality",
@@ -62,10 +62,10 @@ export const MODE_NAMES: Record<RoomMode, string> = {
  * a quick step down), so you use less when they pick a lower mode, go voice only or turn video off.
  */
 export const DATA_ESTIMATES: Record<RoomMode, string> = {
-  hd: "est. up to 3.2 GB per hour",
-  auto: "est. up to 1.4 GB per hour",
-  data_saver: "est. up to 420 MB per hour",
-  voice_only: "est. 55 MB per hour",
+  hd: "up to 3.2 GB per hour",
+  auto: "up to 1.4 GB per hour",
+  data_saver: "up to 420 MB per hour",
+  voice_only: "about 55 MB per hour",
 };
 
 /** The phone layout has no room for the note, so the video corner says what's on. */

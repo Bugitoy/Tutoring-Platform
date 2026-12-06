@@ -113,8 +113,8 @@ export function roomMode(quality: VideoQuality, voiceOnly: boolean): RoomMode {
 }
 
 /**
- * "Auto quality · est. up to 1.4 GB per hour", or with the size you're receiving right now, as YouTube
- * shows it: "Auto quality · 480p now · est. up to 1.4 GB per hour".
+ * "Auto quality · up to 1.4 GB per hour", or with the size you're receiving right now, as YouTube
+ * shows it: "Auto quality · 480p now · up to 1.4 GB per hour".
  */
 export function dataNote(quality: VideoQuality, voiceOnly: boolean, receiving?: string): string {
   const mode = roomMode(quality, voiceOnly);
