@@ -7,17 +7,19 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test src/lib/matching.test.ts src/lib/lessons.test.ts src/lib/tutor.test.ts src/lib/m5.test.ts src/lib/m6.test.ts src/lib/call.test.ts src/lib/board.test.ts src/lib/sections.test.ts src/lib/roomLayout.test.ts src/lib/boardExport.test.ts src/lib/boardDocuments.test.ts"
+    "test": "tsx --test src/lib/matching.test.ts src/lib/lessons.test.ts src/lib/tutor.test.ts src/lib/m5.test.ts src/lib/m6.test.ts src/lib/call.test.ts src/lib/board.test.ts src/lib/sections.test.ts src/lib/roomLayout.test.ts src/lib/boardExport.test.ts src/lib/boardDocuments.test.ts src/lib/mathText.test.ts src/lib/syllabi.test.ts src/lib/quizzes.test.ts src/lib/flashcards.test.ts src/lib/pdfSplit.test.ts src/lib/classQueue.test.ts src/lib/imageCrop.test.ts src/lib/paperLines.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@excalidraw/excalidraw": "^0.18.1",
+    "@google/genai": "^3.7.0",
     "@livekit/components-react": "^2.9.26",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.0",
     "date-fns": "^4.4.0",
     "date-fns-tz": "^3.2.0",
     "fflate": "^0.8.3",
+    "katex": "^0.19.1",
     "livekit-client": "^2.26.2",
     "livekit-server-sdk": "^2.20.1",
     "lucide-react": "^1.61.0",
@@ -34,6 +36,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
+    "@types/katex": "^0.16.8",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
