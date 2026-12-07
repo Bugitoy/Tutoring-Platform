@@ -279,7 +279,7 @@ export function documentDateLabel(iso: string, now: Date | string = new Date()):
 }
 
 /** The uploads kept in Documents, per person on each device; the oldest go first past this. */
-export const MAX_SAVED_UPLOADS = 40;
+export const MAX_SAVED_UPLOADS = 200;
 
 /** Whether two uploads are the same file uploaded again (same name and size): it's kept once. */
 export function sameUpload(a: { name: string; size: number }, b: { name: string; size: number }): boolean {
