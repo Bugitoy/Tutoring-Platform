@@ -194,8 +194,9 @@ export function subjectShort(curriculumId: string, subjectId: string): string {
   return SHORT_SUBJECTS[subjectId] ?? subjectName(curriculumId, subjectId) ?? subjectId;
 }
 
-/** "BGCSE Maths" */
+/** "BGCSE Maths" (or "" when neither curriculum nor subject is set). */
 export function courseLabel(curriculumId: string, subjectId: string): string {
   const curriculum = getCurriculum(curriculumId)?.name ?? curriculumId;
-  return `${curriculum} ${subjectShort(curriculumId, subjectId)}`;
+  const subject = subjectShort(curriculumId, subjectId);
+  return [curriculum, subject].filter(Boolean).join(" ").trim();
 }

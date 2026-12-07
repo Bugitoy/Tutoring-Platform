@@ -296,6 +296,7 @@ export type QuestionInput = {
   curriculumId: string;
   subjectId: string;
   imageName?: string;
+  imageUrl?: string;
 };
 
 export interface Resource {
