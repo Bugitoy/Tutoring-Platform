@@ -93,3 +93,59 @@ export async function getRoomDocuments(role: "tutor" | "student", viewerId: stri
         );
   return sortDocuments(documents);
 }
+
+/** A PDF or photo document a tutor can split into quiz questions (Stage 7a). */
+export type QuizSourceDocument = DocumentEntry & {
+  curriculumId: string;
+  subjectId: string;
+  markSchemeUrl?: string;
+  markSchemeName?: string;
+};
+
+/**
+ * Documents the tutor can pick in the Quiz Builder: syllabus past papers with sample files
+ * plus the tutor's own PDF/photo Resources. Uploads kept in IndexedDB are merged on the client.
+ */
+export async function getQuizSourceDocuments(tutorId: string): Promise<QuizSourceDocument[]> {
+  const pastPapers: QuizSourceDocument[] = SYLLABUS_DOCUMENTS.flatMap((doc) => {
+    const sample = DOCUMENT_SAMPLES[doc.id];
+    if (!sample) return [];
+    return [
+      {
+        id: doc.id,
+        name: doc.title,
+        kind: "pdf" as const,
+        addedAt: new Date("2026-10-21T09:00:00+02:00").toISOString(),
+        pageCount: sample.pageCount,
+        source: "library" as const,
+        url: sample.url,
+        note: doc.source,
+        curriculumId: doc.curriculumId,
+        subjectId: doc.subjectId ?? "mathematics",
+        markSchemeUrl: sample.markSchemeUrl,
+        markSchemeName: sample.markSchemeName,
+      },
+    ];
+  });
+
+  const mine: QuizSourceDocument[] = RESOURCES.filter((resource) => resource.tutorId === tutorId).flatMap((resource) => {
+    const sample = DOCUMENT_SAMPLES[resource.id];
+    if (!sample) return [];
+    return [
+      {
+        id: resource.id,
+        name: resource.title,
+        kind: resource.kind === "img" ? "photo" : "pdf",
+        addedAt: new Date(resource.updatedAt).toISOString(),
+        pageCount: resource.kind === "img" ? 1 : sample.pageCount,
+        source: "library" as const,
+        url: sample.url,
+        note: "My resources",
+        curriculumId: resource.curriculumId,
+        subjectId: resource.subjectId ?? "mathematics",
+      },
+    ];
+  });
+
+  return sortDocuments([...pastPapers, ...mine]);
+}

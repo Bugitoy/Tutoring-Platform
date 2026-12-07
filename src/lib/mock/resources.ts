@@ -239,7 +239,7 @@ export const LIBRARY_ITEMS: LibraryItem[] = [
  * made by scripts/make-sample-documents.mjs), with their page counts.
  * TODO(spec): the backend stores the real files and gives each document a signed URL.
  */
-export const DOCUMENT_SAMPLES: Record<string, { url: string; pageCount: number }> = {
+export const DOCUMENT_SAMPLES: Record<string, { url: string; pageCount: number; markSchemeUrl?: string; markSchemeName?: string }> = {
   "res-factorising": { url: "/samples/res-factorising.pdf", pageCount: 3 },
   "res-completing": { url: "/samples/res-completing.pdf", pageCount: 4 },
   "res-parabola": { url: "/samples/res-parabola.png", pageCount: 1 },
@@ -248,4 +248,10 @@ export const DOCUMENT_SAMPLES: Record<string, { url: string; pageCount: number }
   "lib-forces-warmup": { url: "/samples/lib-forces-warmup.pdf", pageCount: 1 },
   "lib-factorising-set": { url: "/samples/lib-factorising-set.pdf", pageCount: 4 },
   "lib-physics-formulas": { url: "/samples/lib-physics-formulas.pdf", pageCount: 2 },
+  "syl-bgcse-maths-2023-p1": {
+    url: "/samples/syl-bgcse-maths-2023-p1.pdf",
+    pageCount: 3,
+    markSchemeUrl: "/samples/syl-bgcse-maths-2023-p1-ms.pdf",
+    markSchemeName: "BGCSE Mathematics 2023 · Paper 1 — Mark Scheme",
+  },
 };
