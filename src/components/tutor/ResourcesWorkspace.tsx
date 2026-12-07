@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Tabs } from "@base-ui/react/tabs";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +20,8 @@ export type ResourceRow = {
   /** "BGCSE Maths · used in 6 lessons · updated 20 Oct" */
   meta: string;
   pill?: { label: string; tone: StatusTone };
+  /** Link to split this document into a quiz (Stage 7a) when a file is available. */
+  quizHref?: string;
 };
 
 type TabId = "mine" | "shared" | "syllabus";
@@ -131,11 +134,16 @@ export function ResourcesWorkspace({ mine, shared, syllabus, nextLesson }: Resou
                       </p>
                       <p className="text-xs text-muted-foreground">{row.meta}</p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-3">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       {row.pill ? (
                         <StatusPill tone={row.pill.tone} className="whitespace-nowrap">
                           {row.pill.label}
                         </StatusPill>
+                      ) : null}
+                      {row.quizHref ? (
+                        <Link href={row.quizHref} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                          Build quiz
+                        </Link>
                       ) : null}
                       <button
                         type="button"
