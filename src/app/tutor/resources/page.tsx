@@ -13,6 +13,7 @@ import { getSharedResources, getSyllabusDocuments, getTutorResources } from "@/l
 import { listTutors } from "@/lib/data/tutors";
 import { formatDateShort, formatDayMonth, formatMoney, formatTime, relativeDayWord, tutorShortName } from "@/lib/format";
 import { courseLabel } from "@/lib/lessonStatus";
+import { DOCUMENT_SAMPLES } from "@/lib/mock/resources";
 import type { Resource, Tutor } from "@/lib/types";
 
 const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
@@ -78,6 +79,7 @@ async function TutorResources() {
         .filter(Boolean)
         .join(" · "),
       pill: visibilityPill(resource),
+      quizHref: DOCUMENT_SAMPLES[resource.id] ? `/tutor/quizzes?doc=${encodeURIComponent(resource.id)}` : undefined,
     };
   });
 
@@ -105,6 +107,7 @@ async function TutorResources() {
     title: document.title,
     course: course(document),
     meta: `${course(document)} · ${document.source}`,
+    quizHref: DOCUMENT_SAMPLES[document.id] ? `/tutor/quizzes?doc=${encodeURIComponent(document.id)}` : undefined,
   }));
 
   const next = upcoming[0];
