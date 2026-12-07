@@ -110,6 +110,7 @@ import {
   renderThumbnail,
   shrinkPhoto,
 } from "./boardUploads";
+import { primaryClassQuestionImage, type SavedClassQuestion } from "@/lib/classQueue";
 import { DocumentsPanel } from "./DocumentsPanel";
 import { keepUpload, uploadFile } from "./documentStore";
 import { canCopyImage, download, exportSection, type SectionDrawing } from "./exportBoard";
@@ -1235,6 +1236,65 @@ export default function WhiteboardCanvas({
     upload(file, { private: hidden, remember: false });
   }
 
+  /** Drops a "Saved for next class" question (annotated attempt or crop) straight onto the whiteboard. */
+  async function openClassQuestionOnBoard(item: SavedClassQuestion) {
+    if (!api || studentReadOnly) return;
+    const board = wrapperRef.current?.getBoundingClientRect().width ?? 0;
+    if (!api.getAppState().defaultSidebarDockedPreference || board <= PIN_PANEL_FROM_PX) {
+      api.toggleSidebar({ name: "default", force: false });
+    }
+    const hidden = store.section(currentSectionRef.current)?.private === true;
+    const dataUrl = primaryClassQuestionImage(item);
+    let blob: Blob | null = null;
+    if (dataUrl) {
+      try {
+        blob = await (await fetch(dataUrl)).blob();
+      } catch {
+        blob = null;
+      }
+    }
+    if (!blob) {
+      // Fallback: render text-only saved question onto a crisp white card PNG
+      const canvas = document.createElement("canvas");
+      canvas.width = 1200;
+      canvas.height = 520;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#1D5FA8";
+        ctx.font = "bold 28px sans-serif";
+        ctx.fillText(item.title.slice(0, 72), 48, 72);
+        ctx.fillStyle = "#0F172A";
+        ctx.font = "24px sans-serif";
+        const body = [item.promptText, item.studentNote ? `Note: ${item.studentNote}` : ""].filter(Boolean).join("\n\n");
+        const words = body.split(/\s+/);
+        let line = "";
+        let y = 132;
+        for (const word of words) {
+          const test = line ? `${line} ${word}` : word;
+          if (ctx.measureText(test).width > 1100 && line) {
+            ctx.fillText(line, 48, y);
+            line = word;
+            y += 38;
+            if (y > 480) break;
+          } else {
+            line = test;
+          }
+        }
+        if (line && y <= 480) ctx.fillText(line, 48, y);
+        blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+      }
+    }
+    if (!blob) {
+      toast.error(`Couldn’t open “${item.title}” on the whiteboard.`);
+      return;
+    }
+    const safeName = `${item.title.replace(/[^a-zA-Z0-9._ -]+/g, "-").trim() || "saved-question"}.png`;
+    const file = new File([blob], safeName, { type: blob.type || "image/png" });
+    upload(file, { private: hidden, remember: false });
+  }
+
   /** ☰ → Documents or Assets: the side panel on that tab. */
   function openPanel(tab: typeof DOCUMENTS_TAB | "library") {
     api?.toggleSidebar({ name: "default", tab, force: true });
@@ -1972,7 +2032,9 @@ export default function WhiteboardCanvas({
                 viewerId={viewerId}
                 library={documents}
                 locked={studentReadOnly}
+                canBuildQuiz={tutor}
                 onOpen={(entry) => void openDocument(entry)}
+                onOpenClassQuestion={(item) => void openClassQuestionOnBoard(item)}
                 onShow={() => openPanel(DOCUMENTS_TAB)}
               />
             </Sidebar.Tab>

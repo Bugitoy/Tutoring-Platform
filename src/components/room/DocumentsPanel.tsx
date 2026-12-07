@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FileText, ImageIcon, Search, Trash2 } from "lucide-react";
+import { Bookmark, Check, ClipboardCheck, FileText, ImageIcon, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  listClassQuestions,
+  onClassQueueChanged,
+  updateClassQuestionStatus,
+} from "@/components/quizzes/classQueueStore";
 import {
   documentDateLabel,
   documentPagesLabel,
@@ -10,6 +15,7 @@ import {
   sortDocuments,
   type DocumentEntry,
 } from "@/lib/boardDocuments";
+import { pendingClassQuestions, primaryClassQuestionImage, type SavedClassQuestion } from "@/lib/classQueue";
 import { libraryThumbnail } from "./boardUploads";
 import { listUploads, onUploadsChanged, removeUpload, restoreUpload, type SavedUpload } from "./documentStore";
 
@@ -24,18 +30,25 @@ export function DocumentsPanel({
   viewerId,
   library,
   locked,
+  canBuildQuiz = false,
   onOpen,
+  onOpenClassQuestion,
   onShow,
 }: {
   viewerId: string;
   library: readonly DocumentEntry[];
   /** The student's board is locked or hidden: documents can't be opened. */
   locked: boolean;
+  /** Tutors can jump straight from any document into the Quiz Builder in a new tab (Stage 7a). */
+  canBuildQuiz?: boolean;
   onOpen: (document: DocumentEntry) => void;
+  /** Drops a "Saved for next class" question image straight onto the whiteboard in 1 click. */
+  onOpenClassQuestion?: (item: SavedClassQuestion) => void;
   /** Opens the panel on this tab again (tapping the toast's Undo closes it, as any tap outside it does). */
   onShow: () => void;
 }) {
   const [uploads, setUploads] = useState<SavedUpload[]>([]);
+  const [classItems, setClassItems] = useState<SavedClassQuestion[]>([]);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -44,13 +57,29 @@ export function DocumentsPanel({
       void listUploads(viewerId).then((list) => {
         if (alive) setUploads(list);
       });
+    const loadQueue = () =>
+      void listClassQuestions().then((list) => {
+        if (alive) setClassItems(list);
+      });
     load();
+    loadQueue();
     const stop = onUploadsChanged(load);
+    const stopQueue = onClassQueueChanged(loadQueue);
     return () => {
       alive = false;
       stop();
+      stopQueue();
     };
   }, [viewerId]);
+
+  const pendingSaved = useMemo(() => {
+    const pending = pendingClassQuestions(classItems);
+    const needle = query.trim().toLowerCase();
+    if (!needle) return pending;
+    return pending.filter((item) =>
+      `${item.title} ${item.topic ?? ""} ${item.studentNote ?? ""}`.toLowerCase().includes(needle),
+    );
+  }, [classItems, query]);
 
   const all = useMemo<ListedDocument[]>(() => sortDocuments([...uploads, ...library]), [uploads, library]);
   const shown = useMemo(() => searchDocuments(all, query), [all, query]);
@@ -92,6 +121,60 @@ export function DocumentsPanel({
       {locked ? (
         <p className="thanodi-documents__note">Documents open once your tutor unlocks the board.</p>
       ) : null}
+      {pendingSaved.length > 0 && onOpenClassQuestion ? (
+        <div className="mb-3 flex flex-col gap-1.5 border-b border-border pb-3">
+          <p className="flex items-center gap-1.5 px-1 text-[11px] font-bold tracking-wide text-primary uppercase">
+            <Bookmark className="size-3" aria-hidden="true" />
+            Saved for this class ({pendingSaved.length})
+          </p>
+          <ul className="thanodi-documents__list" aria-label="Saved for this class">
+            {pendingSaved.map((item) => {
+              const thumb = primaryClassQuestionImage(item);
+              return (
+                <li key={item.id} className="thanodi-documents__item">
+                  <button
+                    type="button"
+                    className="thanodi-documents__open"
+                    disabled={locked}
+                    onClick={() => onOpenClassQuestion(item)}
+                    aria-label={`Open saved question “${item.title}” on whiteboard`}
+                  >
+                    <span className="thanodi-documents__thumb" aria-hidden="true">
+                      {thumb ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={thumb} alt="" draggable={false} />
+                      ) : (
+                        <Bookmark className="size-4" />
+                      )}
+                    </span>
+                    <span className="thanodi-documents__text" aria-hidden="true">
+                      <span className="thanodi-documents__name">{item.title}</span>
+                      {item.topic ? <span className="thanodi-documents__meta">{item.topic}</span> : null}
+                      {item.studentNote ? (
+                        <span className="thanodi-documents__meta">“{item.studentNote}”</span>
+                      ) : null}
+                    </span>
+                  </button>
+                  <div className="thanodi-documents__actions">
+                    <button
+                      type="button"
+                      className="thanodi-documents__quiz"
+                      aria-label={`Mark “${item.title}” covered`}
+                      title="Mark covered in class"
+                      onClick={() => {
+                        void updateClassQuestionStatus(item.id, "covered");
+                        toast.success(`Marked “${item.title}” as covered.`);
+                      }}
+                    >
+                      <Check aria-hidden="true" className="size-4" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
       {shown.length > 0 ? (
         <ul className="thanodi-documents__list" aria-label="Documents">
           {shown.map((document) => (
@@ -112,16 +195,32 @@ export function DocumentsPanel({
                   {document.note ? <span className="thanodi-documents__meta">{document.note}</span> : null}
                 </span>
               </button>
-              {document.source === "upload" ? (
-                <button
-                  type="button"
-                  className="thanodi-documents__remove"
-                  aria-label={`Remove “${document.name}” from Documents`}
-                  title="Remove from Documents"
-                  onClick={() => void remove(document as SavedUpload)}
-                >
-                  <Trash2 aria-hidden="true" className="size-4" />
-                </button>
+              {canBuildQuiz || document.source === "upload" ? (
+                <div className="thanodi-documents__actions">
+                  {canBuildQuiz ? (
+                    <a
+                      href={`/tutor/quizzes?doc=${encodeURIComponent(document.id)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="thanodi-documents__quiz"
+                      aria-label={`Build quiz from “${document.name}”`}
+                      title="Build quiz from this document"
+                    >
+                      <ClipboardCheck aria-hidden="true" className="size-4" />
+                    </a>
+                  ) : null}
+                  {document.source === "upload" ? (
+                    <button
+                      type="button"
+                      className="thanodi-documents__remove"
+                      aria-label={`Remove “${document.name}” from Documents`}
+                      title="Remove from Documents"
+                      onClick={() => void remove(document as SavedUpload)}
+                    >
+                      <Trash2 aria-hidden="true" className="size-4" />
+                    </button>
+                  ) : null}
+                </div>
               ) : null}
             </li>
           ))}

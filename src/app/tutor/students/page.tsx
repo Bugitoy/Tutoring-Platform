@@ -38,7 +38,6 @@ async function TutorStudents() {
           .filter(Boolean)
           .join(" · "),
         goal: entry.goal,
-        topics: entry.topics,
         privateNote: entry.privateNote,
         reports: reports.map(({ report, lesson }) => ({
           lessonId: lesson.id,

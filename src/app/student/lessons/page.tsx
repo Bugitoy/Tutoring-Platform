@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CalendarSkeleton } from "@/components/calendar/CalendarSkeleton";
 import { CalendarWithDayPanel } from "@/components/calendar/CalendarWithDayPanel";
 import { NextLessonHero } from "@/components/lessons/NextLessonHero";
+import { ClassQueueCard } from "@/components/quizzes/ClassQueueCard";
 import { DateTile } from "@/components/shared/DateTile";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { SectionCard } from "@/components/shared/SectionCard";
@@ -89,6 +90,8 @@ async function MyLessons({ searchParams }: { searchParams: SearchParams }) {
           action={bookLink}
         />
       )}
+
+      <ClassQueueCard audience="student" hideWhenEmpty />
 
       <CalendarWithDayPanel
         month={month}

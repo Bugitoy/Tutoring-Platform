@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { ClassQueueCard } from "@/components/quizzes/ClassQueueCard";
 import { Avatar } from "@/components/shared/Avatar";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { StatusPill, type StatusTone } from "@/components/shared/StatusPill";
@@ -13,10 +14,8 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { updateStudentNote } from "@/lib/actions/tutor";
-import type { TopicProgress } from "@/lib/types";
 
 type Pill = { label: string; tone: StatusTone };
 
@@ -41,7 +40,6 @@ export type StudentRow = {
   /** "Form 4 · BGCSE Maths · parent Masego Seretse" */
   summary: string;
   goal?: string;
-  topics: TopicProgress[];
   privateNote: string;
   reports: PastReportRow[];
 };
@@ -187,6 +185,8 @@ function StudentPanel({ row }: { row: StudentRow }) {
     });
   }
 
+  const latestReport = row.reports[0];
+
   return (
     <section aria-label={`${row.name} details`} className="rounded-xl border-2 border-primary bg-card p-5">
       <header className="flex items-center gap-3">
@@ -197,6 +197,17 @@ function StudentPanel({ row }: { row: StudentRow }) {
         </div>
       </header>
 
+      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        <span>
+          <strong className="font-semibold text-foreground">{row.lessonsTogether}</strong>{" "}
+          {row.lessonsTogether === 1 ? "lesson" : "lessons"} together
+        </span>
+        <span>·</span>
+        <span>
+          Next: <strong className="font-semibold text-foreground">{row.nextLesson ?? "Not booked"}</strong>
+        </span>
+      </div>
+
       {row.goal ? (
         <div className="mt-4 rounded-lg bg-surface-subtle p-3">
           <p className="text-[11px] font-bold tracking-[0.07em] text-muted-foreground uppercase">Goal set by parent</p>
@@ -204,26 +215,41 @@ function StudentPanel({ row }: { row: StudentRow }) {
         </div>
       ) : null}
 
-      <h3 className="mt-4 text-sm font-bold text-foreground">Topic progress</h3>
-      {row.topics.length > 0 ? (
-        <ul className="mt-2 flex flex-col gap-3">
-          {row.topics.map((topic) => (
-            <li key={topic.topic}>
-              <div className="flex justify-between gap-3 text-xs">
-                <span className="text-foreground">{topic.topic}</span>
-                <span className="font-medium text-foreground">{topic.label}</span>
+      <div className="mt-4">
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 className="text-sm font-bold text-foreground">Last lesson &amp; homework</h3>
+          {latestReport ? <span className="text-xs text-muted-foreground">{latestReport.when}</span> : null}
+        </div>
+        {latestReport ? (
+          <div className="mt-2 rounded-lg border border-border bg-surface-subtle/50 p-3">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[13px] font-semibold text-foreground">{latestReport.heading}</p>
+              <StatusPill tone={latestReport.attendance.tone} className="shrink-0">
+                {latestReport.attendance.label}
+              </StatusPill>
+            </div>
+            <p className="mt-1.5 line-clamp-3 text-[13px] leading-relaxed text-text-secondary">
+              {latestReport.comment}
+            </p>
+            {latestReport.homework ? (
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-divider-soft pt-2 text-xs">
+                <span className="min-w-0 flex-1 text-muted-foreground">
+                  <strong className="font-semibold text-foreground">Homework:</strong> {latestReport.homework}
+                </span>
+                <StatusPill tone={row.homework.tone} className="shrink-0">
+                  {row.homework.label}
+                </StatusPill>
               </div>
-              <Progress
-                value={topic.percent}
-                aria-label={`${topic.topic}: ${topic.label}`}
-                className="mt-1.5 gap-0 [&_[data-slot=progress-track]]:h-1.5 [&_[data-slot=progress-track]]:bg-border"
-              />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-1 text-[13px] text-muted-foreground">No topic progress recorded yet.</p>
-      )}
+            ) : null}
+          </div>
+        ) : (
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            No lessons reported yet — your latest after-class summary will show here automatically.
+          </p>
+        )}
+      </div>
+
+      <ClassQueueCard audience="tutor" compact hideWhenEmpty />
 
       <div className="mt-4 flex items-baseline justify-between gap-3">
         <label htmlFor={noteId} className="text-[13px] font-medium text-foreground">
@@ -262,7 +288,9 @@ function StudentPanel({ row }: { row: StudentRow }) {
 function PastReportsDialog({ row }: { row: StudentRow }) {
   return (
     <Dialog>
-      <DialogTrigger className={buttonVariants({ variant: "outline" })}>Past reports</DialogTrigger>
+      <DialogTrigger className={buttonVariants({ variant: "outline" })}>
+        {row.reports.length > 0 ? `Past reports (${row.reports.length})` : "Past reports"}
+      </DialogTrigger>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-[17px] font-bold">Past reports · {row.name}</DialogTitle>

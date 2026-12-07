@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { Sparkles, Video } from "lucide-react";
+import { ClassQueueCard } from "@/components/quizzes/ClassQueueCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { StatCard } from "@/components/shared/StatCard";
@@ -142,6 +143,8 @@ async function TutorToday({ searchParams }: { searchParams: Promise<{ report?: s
             </SectionCard>
           )}
         </div>
+
+        <ClassQueueCard audience="tutor" hideWhenEmpty />
 
         <aside className="flex flex-col gap-3 rounded-xl bg-accent p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex gap-3">

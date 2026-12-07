@@ -482,10 +482,16 @@
   text-overflow: ellipsis;
   color: var(--color-gray-60, var(--color-muted-darkest));
 }
-.excalidraw .thanodi-documents__remove {
+.excalidraw .thanodi-documents__actions {
   position: absolute;
   top: 0.375rem;
   right: 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+.excalidraw .thanodi-documents__quiz,
+.excalidraw .thanodi-documents__remove {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -496,17 +502,23 @@
   background: transparent;
   color: var(--color-gray-60, var(--color-muted-darkest));
   cursor: pointer;
+  text-decoration: none;
+}
+.excalidraw .thanodi-documents__quiz:hover {
+  background: var(--color-surface-high, #e6f0fa);
+  color: var(--color-primary, #1d5fa8);
 }
 .excalidraw .thanodi-documents__remove:hover {
   background: var(--color-danger-background, #fdecec);
   color: var(--color-danger, #db6965);
 }
+.excalidraw .thanodi-documents__quiz:focus-visible,
 .excalidraw .thanodi-documents__remove:focus-visible {
   outline: 2px solid var(--color-primary);
 }
-/* On a computer the bin shows when you point at or tab to the document. */
+/* On a computer the actions show when you point at or tab to the document. */
 @media (hover: hover) {
-  .excalidraw .thanodi-documents__item:not(:hover):not(:focus-within) .thanodi-documents__remove {
+  .excalidraw .thanodi-documents__item:not(:hover):not(:focus-within) .thanodi-documents__actions {
     opacity: 0;
   }
 }
