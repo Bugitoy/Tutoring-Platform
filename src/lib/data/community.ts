@@ -74,15 +74,25 @@ export function pointsEarned(answer: Answer, question: Question): number {
   return POINTS.verified + (answer.helpfulBy?.includes(question.authorId) ? POINTS.helpful : 0);
 }
 
+function safeQuestionImageUrl(value?: string): string | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 950_000) return undefined;
+  if (trimmed.startsWith("data:image/") || trimmed.startsWith("/")) return trimmed;
+  return undefined;
+}
+
 export async function askQuestion(authorId: string, input: QuestionInput, now: string): Promise<Question> {
   const errors = validateQuestion(input);
   const first = errors.title ?? errors.body ?? errors.subject;
   if (first) throw new Error(first);
+  const imageUrl = safeQuestionImageUrl(input.imageUrl);
   const question: Question = {
     id: `q-${Date.now().toString(36)}`,
     authorId,
     title: input.title.trim(),
     body: input.body.trim(),
+    ...(imageUrl ? { imageUrl } : {}),
     curriculumId: input.curriculumId,
     subjectId: input.subjectId,
     status: "unanswered",
