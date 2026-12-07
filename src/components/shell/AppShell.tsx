@@ -48,7 +48,7 @@ export function AppShell({ role, account, hideFindTutors = false, children }: Ap
         >
           Skip to content
         </a>
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-[240px] border-r border-border bg-card lg:flex">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-[196px] border-r border-border bg-card lg:flex">
           <div className="h-full w-full">
             <RoleSidebar role={role} items={items} account={account} />
           </div>
@@ -65,7 +65,7 @@ export function AppShell({ role, account, hideFindTutors = false, children }: Ap
           <SheetContent
             side="left"
             showCloseButton={false}
-            className="w-[240px] gap-0 bg-card p-0 sm:max-w-[240px]"
+            className="w-[196px] gap-0 bg-card p-0 sm:max-w-[196px]"
           >
             <SheetHeader className="sr-only">
               <SheetTitle>Menu</SheetTitle>
@@ -110,8 +110,8 @@ export function AppShell({ role, account, hideFindTutors = false, children }: Ap
           </SheetContent>
         </Sheet>
 
-        <main id="main-content" tabIndex={-1} className="outline-none lg:pl-[240px]">
-          <div className="px-4 py-4 pb-24 sm:px-4 sm:pb-8 lg:px-10 lg:py-8">{children}</div>
+        <main id="main-content" tabIndex={-1} className="outline-none lg:pl-[196px]">
+          <div className="px-4 py-4 pb-24 sm:px-4 sm:pb-8 lg:px-8 lg:py-8">{children}</div>
         </main>
 
         <MobileTabBar

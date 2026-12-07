@@ -28,14 +28,14 @@ export function RoleSidebar({ role, items, account, onNavigate }: RoleSidebarPro
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-card">
-      <div className="px-3 pt-5">
-        <div className="px-2 pb-2">
+      <div className="px-2.5 pt-4">
+        <div className="px-2 pb-1.5">
           <Logo />
         </div>
-        <p className="mt-5 px-3 text-xs font-bold tracking-[0.07em] text-primary uppercase">
+        <p className="mt-4 px-2.5 text-[11px] font-bold tracking-[0.07em] text-primary uppercase">
           {ROLE_LABEL[role]}
         </p>
-        <nav className="mt-3 flex flex-col gap-1" aria-label="Main">
+        <nav className="mt-2.5 flex flex-col gap-0.5" aria-label="Main">
           {items.map((item) => {
             const active = isNavItemActive(pathname, item);
             const Icon = item.icon;
@@ -46,14 +46,14 @@ export function RoleSidebar({ role, items, account, onNavigate }: RoleSidebarPro
                 aria-current={active ? "page" : undefined}
                 onClick={onNavigate}
                 className={cn(
-                  "flex h-11 items-center gap-3 rounded-[10px] px-3 text-sm",
+                  "flex h-10 items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] whitespace-nowrap",
                   active
                     ? "bg-accent font-semibold text-primary"
                     : "font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground",
                 )}
               >
-                <Icon size={18} strokeWidth={2} aria-hidden="true" />
-                {item.label}
+                <Icon size={17} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">{item.label}</span>
               </Link>
             );
           })}

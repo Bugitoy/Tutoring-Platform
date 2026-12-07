@@ -45,7 +45,7 @@ export function PageSkeleton({ layout, label = "Loading" }: PageSkeletonProps) {
 export function ShellSkeleton() {
   return (
     <div className="min-h-dvh bg-background" aria-busy="true" aria-label="Loading">
-      <div className="fixed inset-y-0 left-0 hidden w-[240px] border-r border-border bg-card lg:block" />
+      <div className="fixed inset-y-0 left-0 hidden w-[196px] border-r border-border bg-card lg:block" />
       <div className="h-14 border-b border-border bg-card lg:hidden" />
     </div>
   );
