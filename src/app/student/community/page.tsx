@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { AskQuestionDialog } from "@/components/community/AskQuestionDialog";
-import { CommunityFeed, type SubjectChip } from "@/components/community/CommunityFeed";
+import { CommunityFeed } from "@/components/community/CommunityFeed";
 import {
   CommunityRulesCard,
   HowPointsWorkCard,
@@ -39,18 +39,6 @@ async function StudentCommunity({ searchParams }: { searchParams: SearchParams }
     isPastPaper: Boolean(question.pastPaperRef),
   }));
 
-  const goalSubjects = profile.goals.map((goal) => goal.subjectId);
-  const chips: SubjectChip[] = goalSubjects.slice(0, 2).map((subjectId, index) =>
-    index === 0
-      ? {
-          id: subjectId,
-          label: courseLabel(profile.curriculumId, subjectId),
-          curriculumId: profile.curriculumId,
-          subjectId,
-        }
-      : { id: subjectId, label: subjectShort(profile.curriculumId, subjectId), subjectId },
-  );
-
   const pointsLine = [
     `Level ${student.communityLevel}`,
     `${subjectShort(profile.curriculumId, mainSubjectId)} helper`,
@@ -76,7 +64,7 @@ async function StudentCommunity({ searchParams }: { searchParams: SearchParams }
               initialTitle={ask}
             />
           </div>
-          <CommunityFeed questions={feed} subjectChips={chips} />
+          <CommunityFeed questions={feed} defaultCurriculumId={profile.curriculumId} />
         </div>
         <aside className="flex flex-col gap-4">
           <PointsCard points={student.points} line={pointsLine} />

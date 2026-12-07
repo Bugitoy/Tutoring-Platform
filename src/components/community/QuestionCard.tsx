@@ -19,10 +19,16 @@ export type FeedQuestion = {
   isPastPaper: boolean;
 };
 
-export function QuestionCard({ question }: { question: FeedQuestion }) {
+export function QuestionCard({
+  question,
+  baseHref = "/student/community",
+}: {
+  question: FeedQuestion;
+  baseHref?: string;
+}) {
   return (
     <Link
-      href={`/student/community/${question.id}`}
+      href={`${baseHref}/${question.id}`}
       className="flex items-start gap-4 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       <span className="flex w-12 shrink-0 flex-col items-center rounded-lg bg-surface-subtle py-2">

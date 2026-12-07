@@ -2,7 +2,7 @@ import { StatusPill, type StatusTone } from "@/components/shared/StatusPill";
 import type { Question } from "@/lib/types";
 
 const STATUS: Record<Question["status"], { label: string; tone: StatusTone }> = {
-  verified: { label: "Verified", tone: "success" },
+  verified: { label: "Verified by tutor", tone: "success" },
   answered: { label: "Answered", tone: "info" },
   unanswered: { label: "Unanswered", tone: "warning" },
 };

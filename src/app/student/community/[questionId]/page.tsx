@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import { AnswerCard, type AnswerView } from "@/components/community/AnswerCard";
 import { AnswerForm } from "@/components/community/AnswerForm";
 import { FollowButton, ReportButton } from "@/components/community/QuestionButtons";
+import { QuestionAttachmentImage } from "@/components/community/QuestionImageLightbox";
 import { QuestionStatusPill } from "@/components/community/QuestionStatusPill";
 import { WorkingBox } from "@/components/community/RichText";
+import { MathContent } from "@/components/quizzes/MathContent";
 import { NavyCard } from "@/components/shared/NavyCard";
 import { NoticeBox } from "@/components/shared/NoticeBox";
 import { Tag } from "@/components/shared/Tag";
@@ -100,7 +102,10 @@ async function StudentQuestion({ params }: { params: Params }) {
               {question.pastPaperRef ? <Tag>{question.pastPaperRef}</Tag> : null}
             </div>
             <h1 className="mb-3 text-2xl leading-snug font-bold text-foreground">{question.title}</h1>
-            {question.body ? <p className="mb-4 text-[15px] leading-relaxed text-text-secondary">{question.body}</p> : null}
+            {question.body ? (
+              <MathContent text={question.body} className="mb-4 text-[15px] leading-relaxed text-text-secondary" />
+            ) : null}
+            {question.imageUrl ? <QuestionAttachmentImage src={question.imageUrl} alt={question.title} /> : null}
             {question.working?.length ? <WorkingBox lines={question.working} /> : null}
             <footer className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <p className="text-[13px] text-muted-foreground">
