@@ -186,7 +186,8 @@ src/
     ui/                        # shadcn (generated)
     shell/                     # AppShell, RoleSidebar, MobileNav, AccountChip, PageHeader
     shared/                    # StatusPill, StatCard, EmptyState, Avatar, SectionCard…
-    lessons/                   # MonthCalendar, DayPanel, LessonRow, LessonSummary…
+    lessons/                   # NextLessonHero, JoinLessonButton, HomeworkCard…
+    calendar/                  # WeekTimeline, MonthView, WeekPhone, ViewSwitch
     tutors/                    # CurriculumFilter, TutorCard, TeachingPicker…
     booking/                   # SlotPicker, WhoPaysPicker, CardForm, OrderSummary…
     lesson-room/               # VideoStage, CallControls, QualitySwitch, Whiteboard…
@@ -805,6 +806,7 @@ Use query parameters for selected state, so links can be shared and the back but
 | `?level=secondary&system=national&curriculum=bgcse&subject=mathematics` | Find tutors |
 | `?thread=…` | Messages |
 | `?tab=past-papers` | Library and Resources tabs |
+| `?view=week`, `?month=2026-11`, `?week=2026-10-19` | Student · My lessons |
 | `?student=…` | Tutor · Students |
 
 ### 6.2 Screen index and screenshot filenames
@@ -1576,7 +1578,8 @@ Short phones such as the iPhone SE (375×667) keep the whiteboard usable: the vi
 
 ![Student · My lessons](./design/screens/student-my-lessons.png)
 
-**Purpose:** see the next lesson, every lesson in a month calendar, and jump to summaries.
+**Purpose:** see the next lesson, every lesson by month or by week, and jump to summaries. The design
+image shows the old pill calendar; the page now uses the timeline's look (section 7.14).
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
@@ -1589,19 +1592,18 @@ Short phones such as the iPhone SE (375×667) keep the whiteboard usable: the vi
 │ │ [Join video lesson] [Reschedule]            └─────────────────────────┘│  │
 │ │ The join button opens 10 minutes before the lesson.                    │  │
 │ └────────────────────────────────────────────────────────────────────────┘  │
-│ ┌────────── Calendar (flex 3) ───────────────┐ ┌── Side (flex 2) ────────┐  │
-│ │ ‹ October ›                [+ Book a lesson]│ │ TODAY                   │  │
-│ │ ■Maths ■Physics □Done ■Missed ┊Waiting pay │ │ Wednesday 22 October    │  │
-│ │ Mon Tue Wed Thu Fri Sat Sun                 │ │ ▌15:00 · Quadratics, p1 │  │
-│ │ 29  30   1   2   3   4   5                  │ │ ▌Maths · Ms. Molefe     │  │
-│ │              …  10:00 Physics               │ │ ▌(Done)   View summary  │  │
-│ │ …  ⓶② 22 [15:00 Maths][17:00 Maths] …      │ │ ▌17:00 · Quadratics, p2 │  │
-│ │                                             │ │ ▌(Starts in 1h52)  Join │  │
-│ └─────────────────────────────────────────────┘ ├─────────────────────────┤  │
-│                                                 │ Upcoming (4)            │  │
-│                                                 ├─────────────────────────┤  │
-│                                                 │ Past lessons (3)        │  │
-│                                                 └─────────────────────────┘  │
+│ ‹ [This month] › October         [Month | Week]   [+ Book a lesson]         │
+│ ┌── Month view (MonthView) ───────────────────┐ ┌── Side (320px) ─────────┐ │
+│ │ MON  TUE  WED  THU  FRI  SAT  SUN           │ │ TODAY                   │ │
+│ │ 28   29   30   1    2    3    4             │ │ Thursday 22 October     │ │
+│ │                               ✓ 10:00 Phys  │ │ 15:00–16:00   (Done)    │ │
+│ │ …                                           │ │ Maths · Quadratics, p1  │ │
+│ │ 19   20   21  (22)  23   24   25            │ │ View summary · Message  │ │
+│ │      ✓17:00   ✓15:00 Maths  ○16:00 ○10:00   │ │ See this week →         │ │
+│ │               ◎17:00 Maths                  │ ├─────────────────────────┤ │
+│ │ 26   27   28   29   30   31   1             │ │ THIS MONTH · 13 lessons │ │
+│ │           ○17:00                ◌10:00      │ │ Maths · 9 · Physics · 4 │ │
+│ └─────────────────────────────────────────────┘ └─────────────────────────┘ │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -1614,45 +1616,52 @@ Short phones such as the iPhone SE (375×667) keep the whiteboard usable: the vi
   ("Working" in green `#7DD3A8`, "Fair · Auto quality" in amber `#F2C14E`). It checks devices with
   `navigator.mediaDevices`. Only request permission when the user opens this check; show "Check" until then.
 
-**Month calendar** (`MonthCalendar`, client component):
-- Header: ‹ month › and **+ Book a lesson** (links to Find tutors).
-- Legend: Maths (solid `--cat-1`), Physics (solid `--cat-2`), Done (grey fill with border), Missed
-  (`--status-danger-bg`), Waiting for payment (dashed `--pending-dashed`).
-- Grid: 7 columns starting on **Monday**, with leading and trailing days from adjacent months in
-  `--text-faint`. Cells are at least 104px tall with 1px `--border` gaps. The grid is horizontally
-  scrollable on small screens (min-width 560px).
-- Today's date number sits in a filled `--primary` circle with white text.
-- The selected cell gets an inset 2px `--primary` ring and a `#F0F6FD` background.
-- **Lesson chips** inside a cell: "15:00 Maths", 11px/600, radius 6px, ellipsis. The style depends on status:
+**Bar:** ‹, **This month** (or **This week**), › and the title ("October", "October 2027" outside this
+year, or "Week of 19–25 October"). On the right, a **Month | Week** switch (`ViewSwitch`: links that
+look like a segmented control) and **+ Book a lesson** (Find tutors; only for students who can book).
+- **Month is the default.** `?view=week` shows the week; `?month=2026-11` and `?week=2026-10-19` choose
+  which; `?date=2026-10-20` opens either on that day (Reschedule and the summaries' back links use it).
+- Switching views keeps the same stretch of time: from a week, Month opens that week's month; from a
+  month, Week opens the chosen day's week, this week in this month, or else the week of the 1st.
 
-  | Status | Chip style |
-  | --- | --- |
-  | Upcoming / booked / next | Subject light background, 3px left border in the subject colour, dark text |
-  | Done | `--divider-soft` background, muted text, 3px left border in the subject colour |
-  | Missed | `--status-danger-bg`, `--status-danger-fg`, line-through |
-  | Waiting for payment | White background, 1px dashed `--pending-dashed` border, `--status-warning-fg` text |
+**Month view** (`MonthView`, client component):
+- A grid of 7 columns from **Monday**, with the adjacent months' days faded. Thin `--divider-soft` lines
+  run between the days from the top of the card through the weekday row; there's no line under the
+  last week.
+- Today's number sits in a filled `--primary` circle; the chosen day gets `--accent` and a ring on its
+  number.
+- Each day lists up to 3 lessons as short lines ("○ 17:00 Maths"), then "+1 more", with the timeline's
+  dots (section 8.2) in the subject's colour (Maths `--cat-1`, Physics `--cat-2`): a ring to come, with a
+  halo on the next lesson; a grey ✓ done; a red ✕ missed or cancelled; a dashed amber ring waiting for
+  payment; solid and pulsing when live. Below 640px a day shows just the dots.
+- Each day is a `<button>` labelled like "Thursday 22 October, today: 2 lessons". The grid has one tab
+  stop (the chosen day), and the arrow keys move by a day or a week.
+- It opens on `?date=`, else today in this month, else the month's first lesson day, else the 1st.
+- **Side column:** the chosen day ("TODAY" or "SELECTED DAY", "Thursday 22 October") with its lessons
+  as rows (below) and **See this week →**; then **This month** ("13 lessons", "8 done · 1 missed · 4 to
+  come", a line per subject with its tutors, busiest first, and "1 lesson waiting for Masego to pay"
+  when there is one, linking to Payments) and the key, without the now line.
 
-- Each cell is a `<button>` with an aria-label like "Wednesday 22 October, 2 lessons". Clicking it
-  selects the day and updates `?date=`.
+**Week view:** the week timeline from Parent · Calendar (section 7.14, `WeekTimeline`) for one student:
+every day Monday to Sunday down a line, "No lessons" days, the red now line on today, and a side panel
+(**This week** with the same counts and subject lines, and the key).
 
-**Side column:**
-1. **Day panel** (2px `--primary` border):
-   - Eyebrow "TODAY" or "SELECTED DAY", then the full date "Wednesday 22 October".
-   - Each lesson shows a colour bar, "17:00 · Quadratics, part 2", "Maths · Ms. Kagiso Molefe", a status
-     pill and one action link:
+**Lesson rows** (both views): "17:00–18:00" and the status pill, "Maths · Quadratics, part 2" (the
+subject in its colour), and "Ms. Kagiso Molefe · 60 min · homework done" (from the lesson's report:
+"homework done", "homework due Sat" or "homework set"). Then the actions:
 
-     | Status | Pill | Action |
-     | --- | --- | --- |
-     | Done | "Done" (success) | **View summary** → `/student/lessons/[id]` |
-     | Next | "Starts in 1 h 52 min" (info) | **Join** → `/lesson/[id]` |
-     | Upcoming | "Booked · paid" (info) | **Message tutor** |
-     | Missed | "Missed" (danger) | **Rebook** → Find tutors with that tutor's filters |
-     | Waiting for payment | "Waiting for Masego to pay" (warning) | **View payment** → `/student/payments` |
+| Status | Pill | Actions |
+| --- | --- | --- |
+| Done | "Done" (success) | **View summary** (its back link returns to this view and day), **Message tutor** |
+| Next | "Starts in 1 h 52 min" (info) | **Join** (primary; only once the room opens, 10 minutes before), **Message tutor** |
+| Upcoming | "Booked · paid" (info) | **Message tutor** |
+| Missed | "Missed" (danger) | **Rebook** → Find tutors with that tutor's filters, **Message tutor** |
+| Cancelled | "Cancelled" (neutral) | **Message tutor** |
+| Waiting for payment | "Waiting for Masego to pay" (warning) | **View payment** → `/student/payments`, **Message tutor** |
 
-   - Empty day: "No lessons on this day."
-2. **Upcoming:** the next 4 lessons, each with a date tile (weekday over day number on `--accent`),
-   title and a meta line, e.g. "16:00 · Maths · Ms. Kagiso Molefe".
-3. **Past lessons:** the last 3, each with title, meta and a **View summary** link.
+- When the room opens is `joinIsOpen()` in `src/lib/lessonStatus.ts`, shared with the hero's button.
+- There are no Upcoming or Past lessons cards: the two views and their arrows cover both.
+- Below 640px the page stacks; a phone layout like Parent · Calendar's is still to come.
 
 **Mock data for October** (dates → lessons):
 
@@ -2166,8 +2175,8 @@ back button. The context aside goes into a sheet opened from an ⓘ button.
 
 ![Parent · Calendar](./design/screens/parent-calendar.png)
 
-One week at a time, as a list: a timeline (`ParentTimeline`) on computers and tablets, and a
-phone layout (`ParentWeekPhone`) under 640px. Lessons appear in order at their real times, so a
+One week at a time, as a list: a timeline (`WeekTimeline`, also used by Student · My lessons' week
+view) on computers and tablets, and a phone layout (`WeekPhone`) under 640px. Lessons appear in order at their real times, so a
 15:35 or 16:05 start needs no special handling, and overlapping lessons simply follow each other.
 
 - **Header:** the title, "Every lesson your children have had and have coming up, in Botswana time
@@ -2185,7 +2194,7 @@ phone layout (`ParentWeekPhone`) under 640px. Lessons appear in order at their r
   "UP NEXT · SATURDAY 24 OCTOBER AT 16:00"; "HAPPENING NOW" once it has started. Then "Lesego ·
   Times tables check-in" (the name in the child's colour), "16:05–16:35 · Maths with Gofaone Nkwe ·
   30 min" and **Message tutor**. Lessons waiting for payment are never Up next.
-- **Timeline** (`buildParentTimeline` in `src/lib/parentWeek.ts`): every day Monday to Sunday down
+- **Timeline** (`buildWeekTimeline` in `src/lib/weekTimeline.ts`): every day Monday to Sunday down
   a line, the day ("THU 22", today in the primary colour) on the left. A day with no lessons shows
   "No lessons". Today also gets a red **"Now · 15:08"** line, just before its first lesson still to
   start (only when today has lessons). Each lesson row:
@@ -2209,7 +2218,7 @@ phone layout (`ParentWeekPhone`) under 640px. Lessons appear in order at their r
 - **Side panel** (beside the timeline from 1024px, under it below that):
   - "THIS WEEK" ("THAT WEEK" for other weeks), "8 lessons" and "3 done · 5 to come" (also
     "1 missed"; parts that are 0 are left out). Lessons waiting for payment and cancelled lessons
-    don't count (`weekProgress`).
+    don't count (`lessonProgress`).
   - Each child shown: their initial in their colour, "Neo" and "5 lessons · Maths, Physics" (or
     "No lessons this week").
   - "Nothing waiting for your payment", or "1 lesson waiting for your payment" in the warning
@@ -2542,7 +2551,7 @@ sequenceDiagram
   end
 ```
 
-### 8.2 Lesson lifecycle (drives every status pill and calendar chip)
+### 8.2 Lesson lifecycle (drives every status pill and timeline dot)
 
 ```mermaid
 stateDiagram-v2
@@ -2568,16 +2577,16 @@ The tutor can write and send the after-class report once the lesson's start time
 
 **Status to UI mapping (use one `lessonStatusView()` helper everywhere):**
 
-| Lesson status | Student view | Parent view | Tutor view | Pill | Chip style |
+| Lesson status | Student view | Parent view | Tutor view | Pill | Timeline dot |
 | --- | --- | --- | --- | --- | --- |
-| `awaiting_payment` | "Waiting for Masego to pay" | "Needs your payment" | (not shown until paid) | warning | dashed |
-| `booked` (future) | "Booked · paid" | "Booked" | "Confirmed" | info / neutral | subject light |
-| `booked` (today, < 2 h away) | "Starts in 1 h 52 min" | "Booked" | "Starts in 2 h" | info | subject light |
-| `live` | "Live now · Join" | "Live now" | "Live now · Rejoin" | live | subject light |
-| `completed` + `report_due` | "Done" | "Attended" | "Report due" | success / warning | done |
-| `completed` + `report_sent` | "Done · View summary" | "Attended · Read report" | "Report sent" | success | done |
-| `missed` | "Missed · Rebook" | "Missed" | "Absent" | danger | missed |
-| `cancelled` | "Cancelled" | "Cancelled · refunded" | "Cancelled" | neutral | missed |
+| `awaiting_payment` | "Waiting for Masego to pay" | "Needs your payment" | (not shown until paid) | warning | dashed amber ring |
+| `booked` (future) | "Booked · paid" | "Booked" | "Confirmed" | info / neutral | ring in the subject's or child's colour |
+| `booked` (today, < 2 h away) | "Starts in 1 h 52 min" | "Booked" | "Starts in 2 h" | info | the ring, with a halo on the next lesson |
+| `live` | "Live now · Join" | "Live now" | "Live now · Rejoin" | live | solid, pulsing |
+| `completed` + `report_due` | "Done" | "Attended" | "Report due" | success / warning | grey ✓ |
+| `completed` + `report_sent` | "Done · View summary" | "Attended · Read report" | "Report sent" | success | grey ✓ |
+| `missed` | "Missed · Rebook" | "Missed" | "Absent" | danger | red ✕ |
+| `cancelled` | "Cancelled" | "Cancelled · refunded" | "Cancelled" | neutral | red ✕ |
 
 ### 8.3 After the lesson: one report feeds three screens
 
@@ -2680,7 +2689,6 @@ primitive.
 | `NavyCard` | Hero or upsell card on `--navy`, with eyebrow in `--brand-sky` |
 | `NoticeBox` | Info (`--accent`) or warning (warning colours) note with optional bold lead-in |
 | `EmptyState` | Dashed card with text and an action |
-| `DateTile` | Weekday over day number, used in upcoming lists |
 
 ### 9.3 Inputs
 
@@ -2699,10 +2707,12 @@ primitive.
 | `CurriculumFilter` | The full cascade from section 7.4, used by both Find tutors pages |
 | `TeachingPicker` | Tutor "What you teach" (section 7.23) |
 | `TutorCard` | Search result and preview card |
-| `MonthCalendar` | Generic month grid. Props: `events`, `colorBy: (e) => catToken`, `selectedDate`, `onSelect` |
+| `WeekTimeline` | A week as a list down a line, with `UpNextCard`, `WeekGlance` and `TimelineKey` (sections 7.2, 7.14) |
+| `MonthView` | Month grid with lesson lines and the chosen day's panel (section 7.2) |
+| `WeekPhone` | Parent · Calendar on phones (section 7.14) |
+| `ViewSwitch` | Month and Week as links styled like a segmented control |
 | `WeekAvailabilityGrid` | Tutor calendar grid |
-| `DayPanel` | Selected-day list, using `lessonStatusView()` for the pill and action |
-| `LessonRow` | Compact lesson row (upcoming, past, today) |
+| `LessonRow` | One lesson: time and pill, title, details and actions (timeline rows, the month's day panel) |
 | `NextLessonHero` | Section 7.2 |
 | `ReportCard` | Full and compact variants |
 | `LessonSummaryView` | Section 7.3 sections |
@@ -2865,7 +2875,7 @@ same data functions. Use `revalidatePath` after mutations.
 Create `src/lib/mock/` with `users.ts`, `tutors.ts`, `lessons.ts`, `reports.ts`, `payments.ts`,
 `messages.ts`, `community.ts` and `resources.ts`. Fill them from the screen specs above.
 
-**The numbers must agree across screens:** attendance counts, payment totals, calendar chips, the
+**The numbers must agree across screens:** attendance counts, payment totals, calendar dots, the
 payment request and the refund. The key facts are listed below.
 
 | Tutor | Offerings | Price | Rating · lessons · next free |
@@ -2946,8 +2956,8 @@ components.
 | Tutor | Today, Calendar, Students, Messages, More (Resources, Earnings, Profile & pricing) |
 
 **Per-screen notes:**
-- **Calendars:** below 640px, show a compact month grid with dots instead of chips (one dot per
-  lesson, in its colour), and the Day panel directly under it.
+- **Calendars:** below 640px, Parent · Calendar switches to its phone layout (section 7.14), and
+  Student · My lessons' month grid shows a dot per lesson instead of lines, with the day panel under it.
 - **Find tutors:** below 1024px the filters go into a "Filters (3)" button that opens a bottom sheet;
   results take the full width.
 - **Messages:** the list ⇄ conversation pattern described in section 7.10.
@@ -2964,8 +2974,8 @@ components.
   Icon-only buttons need an `aria-label`.
 - The current nav item has `aria-current="page"`. Toggle chips and segmented items have `aria-pressed`.
   Switches have `role="switch"` and `aria-checked`.
-- Status is never shown by colour alone: pills always contain text, and calendar chips include the
-  time and subject or child.
+- Status is never shown by colour alone: pills always contain text, and calendar lines and timeline
+  rows include the time and subject or child.
 - Each calendar cell's aria-label includes the date and lesson count. Arrow keys move between days.
 - Focus ring: 2px `--ring`, 2px offset, visible on all controls.
 - Tap targets are at least 44×44px.
@@ -3026,11 +3036,11 @@ Work in this order and finish each milestone before starting the next.
   - Switching Level to Primary clears an IB Diploma selection.
 
 ### M3: Lessons, calendars and reports
-- [ ] `MonthCalendar`, `DayPanel`, `NextLessonHero`; Student · My lessons; Parent · Calendar
+- [ ] `WeekTimeline`, `MonthView`, `NextLessonHero`; Student · My lessons; Parent · Calendar
 - [ ] Student · Lesson summary; Parent · Home (with payment request banner); Parent · Reports
-- [ ] One `lessonStatusView()` used by every pill and chip
-- **Accept when** the October mock data matches section 7.2 and section 7.14, and clicking days
-  updates `?date=`.
+- [ ] One `lessonStatusView()` used by every pill and timeline dot
+- **Accept when** the October mock data matches section 7.2 and section 7.14, and `?date=` opens a
+  calendar on that day.
 
 ### M4: Tutor workspace
 - [ ] Today (after-class report form sends and updates status); Calendar week grid; Students; Resources;
