@@ -346,6 +346,9 @@ export function QuizBuilderWorkspace({
   }));
   // Question bank → Add question (keyed so each opening starts with a fresh question)
   const [addQuestion, setAddQuestion] = useState<{ open: boolean; key: number }>({ open: false, key: 0 });
+  // Question bank → Add from a document: Make a quiz splits the document, and the questions are
+  // saved straight to the bank, without making a quiz.
+  const [bankOnly, setBankOnly] = useState(false);
   // Question bank → Make flashcards from the ticked questions
   const [makeCards, setMakeCards] = useState<{ open: boolean; key: number }>({ open: false, key: 0 });
   const askHelper = studyHelper
@@ -2237,6 +2240,7 @@ export function QuizBuilderWorkspace({
           : `Saved “${cleanTitle}” and added ${stamped.length} ${qWord} to your question bank.`,
       );
       resetDraft();
+      setBankOnly(false);
       setTab("build");
       replaceWorkspaceUrl({ tab: "build", editor: false, quizId: null, folder: null, readerId: null });
     } catch (error) {
@@ -2244,6 +2248,64 @@ export function QuizBuilderWorkspace({
     } finally {
       setSavingDraft(false);
     }
+  }
+
+  /** Saves the enabled questions of a new draft to the bank only: no quiz, so no title is needed. */
+  async function saveDraftToBankOnly() {
+    if (!draftQuestions || draftQuestions.length === 0) {
+      toast.error("Add at least one question before saving.");
+      return;
+    }
+    const active = activeQuizQuestions(draftQuestions, draftDisabledIds);
+    if (active.length === 0) {
+      toast.error("Enable at least one question before saving.");
+      return;
+    }
+    for (const q of active) {
+      const error = validateQuestionForSave(q);
+      if (error) {
+        toast.error(`Question ${q.number || "?"}: ${error}`);
+        return;
+      }
+    }
+
+    setSavingDraft(true);
+    try {
+      const now = new Date().toISOString();
+      const stamped = active.map((q) => ({
+        ...q,
+        tutorId,
+        curriculumId: q.curriculumId || draftCurriculumId,
+        subjectId: q.subjectId || draftSubjectId,
+        updatedAt: now,
+      }));
+      await saveQuestionsToBank(stamped);
+      const remaining = unconfirmedCount(stamped);
+      const added = `${stamped.length} ${stamped.length === 1 ? "question" : "questions"}`;
+      toast.success(
+        remaining > 0
+          ? `Added ${added} to your question bank (${remaining} still need answer confirmation).`
+          : `Added ${added} to your question bank.`,
+      );
+      resetDraft();
+      setBankOnly(false);
+      setTab("bank");
+      replaceWorkspaceUrl({ tab: "bank", editor: false, quizId: null, folder: null, readerId: null });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn’t save those questions on this device.");
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+
+  /** Question bank → Add from a document: open Make a quiz for the bank, unless a quiz is in progress. */
+  function startBankImport() {
+    handleTabChange("build");
+    if (draftQuestions !== null || practicingSession) {
+      toast("You’re already working on a quiz in Make a quiz. Save or close it first.");
+      return;
+    }
+    setBankOnly(true);
   }
 
   function resetDraft() {
@@ -2749,6 +2811,17 @@ export function QuizBuilderWorkspace({
 
       {/* ──────────────── TAB 1: BUILD FROM PAPER ──────────────── */}
       <Tabs.Panel value="build" className="flex flex-col gap-5 outline-none">
+        {bankOnly ? (
+          <NoticeBox tone="info" className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
+            <span>
+              <strong>Adding questions to your question bank.</strong> Pick a document and split it into questions, then
+              save them straight to your bank. No quiz is made.
+            </span>
+            <Button type="button" variant="outline" size="xs" onClick={() => setBankOnly(false)}>
+              Make a quiz instead
+            </Button>
+          </NoticeBox>
+        ) : null}
         {!geminiConfigured ? (
           <NoticeBox tone="warning" className="text-[13px]">
             <strong>Gemini isn’t connected yet.</strong> Add <code>GEMINI_API_KEY</code> in <code>.env.local</code> and
@@ -2912,7 +2985,7 @@ export function QuizBuilderWorkspace({
             {/* 2. Quiz settings & optional mark scheme */}
             <section className="flex min-w-0 flex-col gap-5 rounded-xl border border-border bg-card p-5 sm:p-6">
               <div>
-                <h2 className="text-base font-bold text-foreground">2. Quiz settings</h2>
+                <h2 className="text-base font-bold text-foreground">{bankOnly ? "2. Split settings" : "2. Quiz settings"}</h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Attach an optional mark scheme and choose how you’d like to split this paper — syllabus codes and topics are detected automatically.
                 </p>
@@ -3167,16 +3240,27 @@ export function QuizBuilderWorkspace({
             <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 flex-1 basis-64">
-                  <Label htmlFor="draft-quiz-title" className="text-xs font-semibold text-muted-foreground">
-                    Quiz title
-                  </Label>
-                  <Input
-                    id="draft-quiz-title"
-                    value={draftTitle}
-                    onChange={(event) => setDraftTitle(event.target.value)}
-                    placeholder="e.g. BGCSE Mathematics 2023 · Paper 1"
-                    className="mt-1 h-10 text-base font-bold"
-                  />
+                  {bankOnly ? (
+                    <>
+                      <p className="text-xs font-semibold text-muted-foreground">For your question bank</p>
+                      <h2 className="mt-1 text-base font-bold text-foreground">
+                        Questions from {draftSourceName || "your document"}
+                      </h2>
+                    </>
+                  ) : (
+                    <>
+                      <Label htmlFor="draft-quiz-title" className="text-xs font-semibold text-muted-foreground">
+                        Quiz title
+                      </Label>
+                      <Input
+                        id="draft-quiz-title"
+                        value={draftTitle}
+                        onChange={(event) => setDraftTitle(event.target.value)}
+                        placeholder="e.g. BGCSE Mathematics 2023 · Paper 1"
+                        className="mt-1 h-10 text-base font-bold"
+                      />
+                    </>
+                  )}
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     {courseLabel(draftCurriculumId, draftSubjectId) ? (
                       <>
@@ -3259,76 +3343,80 @@ export function QuizBuilderWorkspace({
                     </div>
                   ) : null}
 
-                  <div className="flex flex-col gap-1">
-                    <Label htmlFor="draft-group" className="text-xs font-semibold text-muted-foreground">
-                      Group
-                    </Label>
-                    <Select
-                      value={
-                        draftGroupId === OTHER_QUIZ_GROUP_ID
-                          ? OTHER_QUIZ_GROUP_ID
-                          : draftGroupId && quizGroups.some((g) => g.id === draftGroupId)
-                            ? draftGroupId
-                            : courseLabel(draftCurriculumId, draftSubjectId)
-                              ? NONE_OPTION
-                              : OTHER_QUIZ_GROUP_ID
-                      }
-                      onValueChange={(value) => {
-                        const next = String(value);
-                        setDraftGroupId(next === NONE_OPTION ? "" : next);
-                      }}
-                    >
-                      <SelectTrigger id="draft-group" className="h-9 w-40 bg-card text-xs">
-                        <span className="truncate">
-                          {draftGroupId === OTHER_QUIZ_GROUP_ID
-                            ? "Other"
-                            : draftGroupId && quizGroups.some((g) => g.id === draftGroupId)
-                              ? (quizGroups.find((g) => g.id === draftGroupId)?.name ?? "Other")
-                              : courseLabel(draftCurriculumId, draftSubjectId) || "Other"}
-                        </span>
-                      </SelectTrigger>
-                      <SelectContent className="text-xs">
-                        {courseLabel(draftCurriculumId, draftSubjectId) ? (
-                          <SelectItem value={NONE_OPTION}>
-                            Auto ({courseLabel(draftCurriculumId, draftSubjectId)})
-                          </SelectItem>
-                        ) : null}
-                        {quizGroups.map((group) => (
-                          <SelectItem key={group.id} value={group.id}>
-                            {group.name}
-                          </SelectItem>
-                        ))}
-                        <SelectItem value={OTHER_QUIZ_GROUP_ID}>Other</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="flex flex-col gap-1">
-                    <Label htmlFor="draft-duration" className="text-xs font-semibold text-muted-foreground">
-                      Exam time (min)
-                    </Label>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        id="draft-duration"
-                        type="number"
-                        min={1}
-                        max={360}
-                        value={draftDuration}
-                        onChange={(event) => {
-                          const n = Number.parseInt(event.target.value, 10);
-                          if (Number.isFinite(n) && n >= 1 && n <= 360) {
-                            setDraftDuration(n);
-                            setDurationFromPaper(false);
+                  {bankOnly ? null : (
+                    <>
+                      <div className="flex flex-col gap-1">
+                        <Label htmlFor="draft-group" className="text-xs font-semibold text-muted-foreground">
+                          Group
+                        </Label>
+                        <Select
+                          value={
+                            draftGroupId === OTHER_QUIZ_GROUP_ID
+                              ? OTHER_QUIZ_GROUP_ID
+                              : draftGroupId && quizGroups.some((g) => g.id === draftGroupId)
+                                ? draftGroupId
+                                : courseLabel(draftCurriculumId, draftSubjectId)
+                                  ? NONE_OPTION
+                                  : OTHER_QUIZ_GROUP_ID
                           }
-                        }}
-                        className="h-9 w-20 text-center text-sm font-semibold"
-                      />
-                      <StatusPill tone={durationFromPaper ? "info" : "neutral"}>
-                        <Clock className="size-3" aria-hidden="true" />
-                        {durationFromPaper ? "Read from paper" : "About 1 min/mark"}
-                      </StatusPill>
-                    </div>
-                  </div>
+                          onValueChange={(value) => {
+                            const next = String(value);
+                            setDraftGroupId(next === NONE_OPTION ? "" : next);
+                          }}
+                        >
+                          <SelectTrigger id="draft-group" className="h-9 w-40 bg-card text-xs">
+                            <span className="truncate">
+                              {draftGroupId === OTHER_QUIZ_GROUP_ID
+                                ? "Other"
+                                : draftGroupId && quizGroups.some((g) => g.id === draftGroupId)
+                                  ? (quizGroups.find((g) => g.id === draftGroupId)?.name ?? "Other")
+                                  : courseLabel(draftCurriculumId, draftSubjectId) || "Other"}
+                            </span>
+                          </SelectTrigger>
+                          <SelectContent className="text-xs">
+                            {courseLabel(draftCurriculumId, draftSubjectId) ? (
+                              <SelectItem value={NONE_OPTION}>
+                                Auto ({courseLabel(draftCurriculumId, draftSubjectId)})
+                              </SelectItem>
+                            ) : null}
+                            {quizGroups.map((group) => (
+                              <SelectItem key={group.id} value={group.id}>
+                                {group.name}
+                              </SelectItem>
+                            ))}
+                            <SelectItem value={OTHER_QUIZ_GROUP_ID}>Other</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="flex flex-col gap-1">
+                        <Label htmlFor="draft-duration" className="text-xs font-semibold text-muted-foreground">
+                          Exam time (min)
+                        </Label>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            id="draft-duration"
+                            type="number"
+                            min={1}
+                            max={360}
+                            value={draftDuration}
+                            onChange={(event) => {
+                              const n = Number.parseInt(event.target.value, 10);
+                              if (Number.isFinite(n) && n >= 1 && n <= 360) {
+                                setDraftDuration(n);
+                                setDurationFromPaper(false);
+                              }
+                            }}
+                            className="h-9 w-20 text-center text-sm font-semibold"
+                          />
+                          <StatusPill tone={durationFromPaper ? "info" : "neutral"}>
+                            <Clock className="size-3" aria-hidden="true" />
+                            {durationFromPaper ? "Read from paper" : "About 1 min/mark"}
+                          </StatusPill>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -3361,19 +3449,50 @@ export function QuizBuilderWorkspace({
                   ) : null}
                 </div>
 
-                <Button
-                  type="button"
-                  size="default"
-                  disabled={savingDraft || draftQuestions.length === 0}
-                  onClick={() => void saveDraftQuizAndQuestions()}
-                >
-                  {savingDraft ? (
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <ClipboardCheck className="size-4" aria-hidden="true" />
-                  )}
-                  Save quiz &amp; add to question bank
-                </Button>
+                {bankOnly ? (
+                  <Button
+                    type="button"
+                    size="default"
+                    disabled={savingDraft || activeDraftQuestions.length === 0}
+                    onClick={() => void saveDraftToBankOnly()}
+                  >
+                    {savingDraft ? (
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <ClipboardCheck className="size-4" aria-hidden="true" />
+                    )}
+                    Save {activeDraftQuestions.length} {activeDraftQuestions.length === 1 ? "question" : "questions"} to
+                    question bank
+                  </Button>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* A new draft can go to the bank without becoming a quiz; a saved quiz is edited as a quiz. */}
+                    {draftQuizId ? null : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="default"
+                        disabled={savingDraft || activeDraftQuestions.length === 0}
+                        onClick={() => void saveDraftToBankOnly()}
+                      >
+                        Save to question bank only
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      size="default"
+                      disabled={savingDraft || draftQuestions.length === 0}
+                      onClick={() => void saveDraftQuizAndQuestions()}
+                    >
+                      {savingDraft ? (
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <ClipboardCheck className="size-4" aria-hidden="true" />
+                      )}
+                      Save quiz &amp; add to question bank
+                    </Button>
+                  </div>
+                )}
               </div>
             </section>
 
@@ -3576,6 +3695,10 @@ export function QuizBuilderWorkspace({
               </SelectContent>
             </Select>
 
+            <Button type="button" variant="outline" className="h-10 shrink-0" onClick={startBankImport}>
+              <FileText className="size-4" aria-hidden="true" />
+              Add from a document
+            </Button>
             <Button
               type="button"
               className="h-10 shrink-0"
