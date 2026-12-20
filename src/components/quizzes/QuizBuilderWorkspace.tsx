@@ -17,6 +17,7 @@ import {
   Layers,
   ListOrdered,
   Loader2,
+  Maximize2,
   MessageCircleQuestion,
   Pencil,
   Play,
@@ -126,6 +127,7 @@ import { FlashcardsTab } from "./FlashcardsTab";
 import { loadFlashcardLibrary, onFlashcardsChanged } from "./flashcardStore";
 import { AddBankQuestionDialog } from "./AddBankQuestionDialog";
 import { MakeFlashcardsDialog } from "./MakeFlashcardsDialog";
+import { QuestionImagePreview } from "./QuestionImagePreview";
 import { MyDocumentsTab, type MyDocumentEntry } from "./MyDocumentsTab";
 import { PaginationBar } from "./PaginationBar";
 import { PastPapersTab, type PastPaperEntry } from "./PastPapersTab";
@@ -349,6 +351,8 @@ export function QuizBuilderWorkspace({
   // Question bank → Add from a document: Make a quiz splits the document, and the questions are
   // saved straight to the bank, without making a quiz.
   const [bankOnly, setBankOnly] = useState(false);
+  // Question bank: a question's picture shown large
+  const [previewQuestion, setPreviewQuestion] = useState<QuizQuestion | null>(null);
   // Question bank → Make flashcards from the ticked questions
   const [makeCards, setMakeCards] = useState<{ open: boolean; key: number }>({ open: false, key: 0 });
   const askHelper = studyHelper
@@ -3841,14 +3845,23 @@ export function QuizBuilderWorkspace({
                     </div>
 
                     {question.cropDataUrl ? (
-                      <div className="overflow-hidden rounded-lg border border-border bg-white p-2">
+                      // The picture opens a large preview; the corner icon says so.
+                      <button
+                        type="button"
+                        onClick={() => setPreviewQuestion(question)}
+                        aria-label={`Enlarge question ${question.number}`}
+                        title="Enlarge"
+                        className="group relative block w-full cursor-zoom-in overflow-hidden rounded-lg border border-border bg-white p-2 outline-none transition-colors hover:border-primary/45 focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={question.cropDataUrl}
-                          alt={`Question ${question.number} crop`}
-                          className="mx-auto max-h-56 w-full object-contain object-top"
-                        />
-                      </div>
+                        <img src={question.cropDataUrl} alt="" className="mx-auto max-h-56 w-full object-contain object-top" />
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-2 right-2 flex size-8 items-center justify-center rounded-md bg-card/95 text-muted-foreground shadow-sm ring-1 ring-border transition-colors group-hover:text-primary"
+                        >
+                          <Maximize2 className="size-4" />
+                        </span>
+                      </button>
                     ) : (
                       <MathContent text={question.promptText} className="text-sm" />
                     )}
@@ -4000,6 +4013,13 @@ export function QuizBuilderWorkspace({
       </Tabs.Panel>
 
       {/* ──────────────── DIALOGS ──────────────── */}
+
+      {/* Question bank: a question's picture, large */}
+      <QuestionImagePreview
+        key={previewQuestion?.id ?? "none"}
+        question={previewQuestion}
+        onClose={() => setPreviewQuestion(null)}
+      />
 
       {/* Question bank → Make flashcards from the ticked questions */}
       <MakeFlashcardsDialog
