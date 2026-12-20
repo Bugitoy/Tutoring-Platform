@@ -13,8 +13,13 @@ export function isYmd(value: string | undefined): value is string {
   return utc(value).toISOString().slice(0, 10) === value;
 }
 
+/** "2026-10-22" → "2026-10" */
 export function monthOf(yyyyMmDd: string): string {
   return yyyyMmDd.slice(0, 7);
+}
+
+export function isYm(value: string | undefined): value is string {
+  return !!value && /^\d{4}-\d{2}$/.test(value) && isYmd(`${value}-01`);
 }
 
 /** 0 = Monday … 6 = Sunday */

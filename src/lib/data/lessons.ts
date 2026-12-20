@@ -1,4 +1,3 @@
-import { gridRange } from "@/lib/calendar";
 import { countMonth, type MonthProgress } from "@/lib/childSummary";
 import { addGaboroneDays, gaboroneDate } from "@/lib/format";
 import { LESSONS, OPEN_SLOTS, PAYMENT_REQUESTS } from "@/lib/mock/lessons";
@@ -9,12 +8,6 @@ import type { Lesson, PaymentRequest, Report, Slot } from "@/lib/types";
 
 const BLOCKING = new Set<Lesson["status"]>(["booked", "live", "awaiting_payment"]);
 
-function onMonthGrid(iso: string, month: string) {
-  const { from, to } = gridRange(month);
-  const day = gaboroneDate(iso);
-  return day >= from && day <= to;
-}
-
 function byStart(a: Lesson, b: Lesson) {
   return a.start.localeCompare(b.start);
 }
@@ -23,9 +16,17 @@ function endMs(lesson: Lesson) {
   return new Date(lesson.start).getTime() + lesson.durationMin * 60000;
 }
 
-/** Lessons on the month grid, including the adjacent-month days shown in it. */
-export async function getLessonsForStudent(studentId: string, month: string): Promise<Lesson[]> {
-  return LESSONS.filter((lesson) => lesson.studentId === studentId && onMonthGrid(lesson.start, month)).sort(byStart);
+/** A student's lessons on the days `from` to `to` (yyyy-MM-dd, both included), earliest first. */
+export async function getStudentLessons(studentId: string, from: string, to: string): Promise<Lesson[]> {
+  return LESSONS.filter((lesson) => {
+    const day = gaboroneDate(lesson.start);
+    return lesson.studentId === studentId && day >= from && day <= to;
+  }).sort(byStart);
+}
+
+/** A student's lessons from Monday `weekStart` to the Sunday after it. */
+export async function getStudentWeek(studentId: string, weekStart: string): Promise<Lesson[]> {
+  return getStudentLessons(studentId, weekStart, addGaboroneDays(weekStart, 6));
 }
 
 /** Every child's lessons from Monday `weekStart` to the Sunday after it, or one child's. */
@@ -143,36 +144,6 @@ export async function getNextLesson(studentId: string, now: string): Promise<Les
       (lesson.status === "booked" || lesson.status === "live") &&
       endMs(lesson) > nowMs,
   ).sort(byStart)[0];
-}
-
-/** Future lessons, paid or waiting for payment, excluding `exceptId` (the hero lesson). */
-export async function getUpcomingLessons(
-  studentId: string,
-  now: string,
-  limit: number,
-  exceptId?: string,
-): Promise<Lesson[]> {
-  const nowMs = new Date(now).getTime();
-  return LESSONS.filter(
-    (lesson) =>
-      lesson.studentId === studentId &&
-      lesson.id !== exceptId &&
-      (lesson.status === "booked" || lesson.status === "awaiting_payment") &&
-      new Date(lesson.start).getTime() > nowMs,
-  )
-    .sort(byStart)
-    .slice(0, limit);
-}
-
-/** The most recent completed lessons, newest first. */
-export async function getPastLessons(studentId: string, now: string, limit: number): Promise<Lesson[]> {
-  const nowMs = new Date(now).getTime();
-  return LESSONS.filter(
-    (lesson) =>
-      lesson.studentId === studentId && lesson.status === "completed" && new Date(lesson.start).getTime() <= nowMs,
-  )
-    .sort((a, b) => byStart(b, a))
-    .slice(0, limit);
 }
 
 /** The tutor who has taught the student most often. */

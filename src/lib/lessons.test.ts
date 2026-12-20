@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { gridRange, monthGrid } from "./calendar";
-import { getLessonsForStudent, getParentUpNext, getParentWeek, getUpcomingLessons, getPastLessons } from "./data/lessons";
+import { monthGrid, monthOf } from "./calendar";
+import { getParentUpNext, getParentWeek, getStudentLessons, getStudentWeek } from "./data/lessons";
 import { gaboroneDate } from "./format";
-import { lessonStatusView, parentPayerNote } from "./lessonStatus";
+import { joinIsOpen, lessonStatusView, parentPayerNote } from "./lessonStatus";
 import { IDS, MOCK_NOW_ISO } from "./mock/ids";
 import { LESSONS } from "./mock/lessons";
 import { buildWeekTimeline, lessonProgress } from "./weekTimeline";
@@ -15,18 +15,16 @@ const lesson = (id: string) => {
   return found;
 };
 
-describe("month grid", () => {
-  it("lays October 2026 out Monday-first with adjacent days", () => {
+describe("Student · My lessons month data (section 7.2)", () => {
+  it("lays October 2026 out Monday-first with the adjacent months’ days", () => {
     const weeks = monthGrid("2026-10");
     assert.equal(weeks.length, 5);
-    assert.deepEqual(gridRange("2026-10"), { from: "2026-09-28", to: "2026-11-01" });
+    assert.deepEqual([weeks[0][0], weeks[4][6]], ["2026-09-28", "2026-11-01"]);
     assert.equal(weeks[3][3], "2026-10-22");
   });
-});
 
-describe("Student · My lessons October data (section 7.2)", () => {
-  it("puts the right lessons on each date, including 1 Nov", async () => {
-    const lessons = await getLessonsForStudent(IDS.neo, "2026-10");
+  it("puts Neo’s lessons on each day of the grid, including 1 Nov", async () => {
+    const lessons = await getStudentLessons(IDS.neo, "2026-09-28", "2026-11-01");
     const byDate = new Map<string, string[]>();
     for (const item of lessons) {
       const date = gaboroneDate(item.start);
@@ -49,11 +47,33 @@ describe("Student · My lessons October data (section 7.2)", () => {
     });
   });
 
+  it("counts only the month’s own days for This month", async () => {
+    const lessons = await getStudentLessons(IDS.neo, "2026-09-28", "2026-11-01");
+    const october = lessons.filter((item) => monthOf(gaboroneDate(item.start)) === "2026-10");
+    assert.deepEqual(lessonProgress(october, now), { lessons: 13, done: 8, missed: 1, toCome: 4, waiting: 0 });
+  });
+});
+
+describe("Student · My lessons week data (section 7.2)", () => {
+  it("lists Neo’s lessons for the week, earliest first", async () => {
+    const lessons = await getStudentWeek(IDS.neo, "2026-10-19");
+    assert.deepEqual(
+      lessons.map((item) => item.id),
+      ["lesson-neo-oct-20", "lesson-neo-oct-22-am", "lesson-neo-oct-22-pm", "lesson-neo-oct-24", "lesson-neo-oct-25"],
+    );
+  });
+
+  it("counts each week’s lessons, with a missed one and a payment request apart", async () => {
+    const counts = async (week: string) => lessonProgress(await getStudentWeek(IDS.neo, week), now);
+    assert.deepEqual(await counts("2026-10-12"), { lessons: 3, done: 2, missed: 1, toCome: 0, waiting: 0 });
+    assert.deepEqual(await counts("2026-10-19"), { lessons: 5, done: 2, missed: 0, toCome: 3, waiting: 0 });
+    assert.deepEqual(await counts("2026-10-26"), { lessons: 1, done: 0, missed: 0, toCome: 1, waiting: 1 });
+  });
+
   it("maps statuses through one helper", () => {
     const ctx = { now, parentName: "Masego" };
     const done = lessonStatusView(lesson("lesson-neo-oct-22-am"), "student", ctx);
     assert.equal(done.label, "Done");
-    assert.equal(done.chip, "done");
     assert.equal(done.action?.label, "View summary");
 
     const next = lessonStatusView(lesson("lesson-neo-oct-22-pm"), "student", ctx);
@@ -61,25 +81,21 @@ describe("Student · My lessons October data (section 7.2)", () => {
     assert.equal(next.action?.href, "/lesson/lesson-neo-oct-22-pm");
 
     const missed = lessonStatusView(lesson("lesson-neo-oct-15"), "student", ctx);
-    assert.equal(missed.chip, "missed");
+    assert.equal(missed.key, "missed");
     assert.equal(missed.action?.label, "Rebook");
 
     const waiting = lessonStatusView(lesson("lesson-neo-nov-01"), "student", ctx);
     assert.equal(waiting.label, "Waiting for Masego to pay");
-    assert.equal(waiting.chip, "pending");
+    assert.equal(waiting.key, "awaiting_payment");
   });
 
-  it("lists the next 4 upcoming lessons after the hero and the last 3 done", async () => {
-    const upcoming = await getUpcomingLessons(IDS.neo, now, 4, "lesson-neo-oct-22-pm");
-    assert.deepEqual(
-      upcoming.map((item) => item.id),
-      ["lesson-neo-oct-24", "lesson-neo-oct-25", "lesson-neo-oct-28", "lesson-neo-nov-01"],
-    );
-    const past = await getPastLessons(IDS.neo, now, 3);
-    assert.deepEqual(
-      past.map((item) => item.title),
-      ["Quadratics, part 1", "Completing the square", "Speed, distance and time"],
-    );
+  it("opens the lesson room 10 minutes before the start, until the end", () => {
+    const pm = lesson("lesson-neo-oct-22-pm");
+    assert.equal(joinIsOpen(pm, now), false);
+    assert.equal(joinIsOpen(pm, "2026-10-22T16:49:00+02:00"), false);
+    assert.equal(joinIsOpen(pm, "2026-10-22T16:50:00+02:00"), true);
+    assert.equal(joinIsOpen(pm, "2026-10-22T17:59:00+02:00"), true);
+    assert.equal(joinIsOpen(pm, "2026-10-22T18:00:00+02:00"), false);
   });
 });
 
