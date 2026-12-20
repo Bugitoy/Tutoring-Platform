@@ -1925,6 +1925,34 @@ Resources) with the student's own files and the study helper added:
   box ("The helper can make mistakes…"), **Ask a question**, **Flag for my tutor** and **Ask the
   community**. v1 answers from a few canned replies.
 
+**Question bank** (shared with Parent · Resources and Tutor · Resources; kept in this browser until
+there's a backend):
+- Questions get in three ways. **Add question** (`AddBankQuestionDialog`) writes one by hand: Curriculum
+  and Subject (starting on the bank's chosen subject, or the student's curriculum), then the same
+  question editor Make a quiz uses (words with LaTeX or a picture of the question, type, marks, topic,
+  sub-parts, the answer as text or a picture, worked steps). **Save to question bank** or **Save and
+  add another**; an empty question is refused ("Add the question’s words or a picture of it first.").
+- **Add from a document** opens Make a quiz for the bank: a banner ("Adding questions to your question
+  bank… No quiz is made.", with **Make a quiz instead**), step 2 called "Split settings", and after the
+  split an editor headed "Questions from Quadratics, part 1 · Roots_check.pdf" with no quiz title, group
+  or exam time. **Save 4 questions to question bank** saves the enabled questions and returns to the
+  bank. A new quiz draft also offers **Save to question bank only**. (A lesson or tutor file keeps its
+  own name; other papers take the title printed on them.)
+- The third way is still saving a quiz, which adds its questions to the bank.
+- A question's picture opens large (`QuestionImagePreview`): click it, or its corner enlarge icon. Every
+  page of the question shows; a mark scheme or answer picture stays hidden behind **Show mark scheme**
+  (or **Show answer**) so a preview doesn't give it away.
+- Ticking questions shows a bar with **Make flashcards** and **Create quiz from selection**.
+
+**Flashcards from the bank:**
+- **Make flashcards** (`MakeFlashcardsDialog`): **Add to a deck** (decks for the same subject first,
+  then the most recently used, each with its card count) or **New deck** (named after the subject, e.g.
+  "BGCSE Maths revision"). Each question becomes a card: its words or picture on the front, its answer
+  and working on the back. A question the deck already has is skipped (`bankCardsForDeck`). Then "Added
+  3 cards to “…”." (or "Those questions are already in “…”.") with **Open deck**.
+- Inside a deck, **Add from question bank** (next to **Add card**) only shows once the bank has
+  questions; an empty deck's message only mentions the bank then.
+
 **Where the files come from** (`StudentFile`, `getStudentFiles` in `src/lib/data/resources.ts`):
 - **Lesson notes** (`source: "notes"`), written up after each lesson, belong to it.
 - **Files a tutor shares during a lesson** (the lesson chat, section 7.1) are `source: "shared"` and
