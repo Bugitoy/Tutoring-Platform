@@ -166,7 +166,7 @@ async function LessonSummary({ params, searchParams }: { params: Params; searchP
               task={report.homework.text}
               minutes={report.homework.minutes}
               done={report.homework.done}
-              pastPaperHref="/student/library?tab=past-papers"
+              pastPaperHref="/student/resources?tab=past_papers"
             />
           ) : null}
 
@@ -185,7 +185,7 @@ async function LessonSummary({ params, searchParams }: { params: Params; searchP
           <SectionCard title="Still unsure about something?">
             <ul className="flex flex-col gap-1 text-sm">
               {[
-                { href: "/student/library", label: "Ask the study helper about this lesson" },
+                { href: `/student/resources?helper=${encodeURIComponent(lesson.title)}`, label: "Ask the study helper about this lesson" },
                 { href: "/student/messages", label: `Message ${tutorShort}` },
                 { href: "/student/community", label: "Ask the community" },
               ].map((link) => (
