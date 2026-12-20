@@ -11,8 +11,8 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { buttonVariants } from "@/components/ui/button";
 import { childKey, childLabel, pickChild } from "@/lib/children";
 import { nowIso } from "@/lib/clock";
-import { getCurriculum } from "@/lib/curricula";
-import { getLesson, getMainTutorId, getNextLesson, getPendingPaymentRequests } from "@/lib/data/lessons";
+import { getLesson, getNextLesson, getPendingPaymentRequests, getTutorsForStudent } from "@/lib/data/lessons";
+import { getThreads } from "@/lib/data/messages";
 import { getChildrenForParent, getDemoSession, getStudent } from "@/lib/data/profiles";
 import { getReportsForParent, getTermProgress } from "@/lib/data/reports";
 import { listTutors } from "@/lib/data/tutors";
@@ -27,17 +27,10 @@ function joinAnd(items: string[]): string {
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
-/** "Teaches BGCSE, JCE and IGCSE Maths" */
-function teachesLine(tutor: Tutor, curriculumId: string, subjectId: string): string {
-  const names = tutor.offerings.flatMap((offering) => {
-    const curriculum = getCurriculum(offering.curriculumId);
-    if (!curriculum) return [];
-    const covers =
-      offering.subjectId === subjectId ||
-      (offering.entireCurriculum && curriculum.subjects.some((subject) => subject.id === subjectId));
-    return covers ? [curriculum.name] : [];
-  });
-  return `Teaches ${joinAnd([...new Set(names)])} ${subjectShort(curriculumId, subjectId)}`;
+/** The one trust line under a tutor's name, or nothing while checks are still open. */
+function checksLine(tutor: Tutor): string | null {
+  if (tutor.verification.id !== "verified") return null;
+  return tutor.verification.qualification === "verified" ? "ID and qualification checked" : "ID checked";
 }
 
 async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
@@ -57,13 +50,14 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  const [tutors, requests, progress, reports, next, mainTutorId] = await Promise.all([
+  const [tutors, requests, progress, reports, next, teaching, threads] = await Promise.all([
     listTutors(),
     getPendingPaymentRequests(parent.id),
     getTermProgress(child.id),
     getReportsForParent(parent.id, child.id),
     getNextLesson(child.id, now),
-    getMainTutorId(child.id),
+    getTutorsForStudent(child.id),
+    getThreads(parent.id),
   ]);
   const tutorOf = (id: string) => tutors.find((tutor) => tutor.id === id);
 
@@ -83,9 +77,21 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
   );
 
   const [latest, ...older] = reports;
-  const mainTutor = mainTutorId ? tutorOf(mainTutorId) : undefined;
-  const mainSubject = reports.find((item) => item.lesson.tutorId === mainTutorId)?.lesson ?? next;
   const key = childKey(child);
+  const childTutors = teaching.flatMap(({ tutorId, subjects }) => {
+    const tutor = tutorOf(tutorId);
+    if (!tutor) return [];
+    const withTutor = threads.filter((thread) => thread.participantIds.includes(tutorId));
+    const thread = withTutor.find((item) => item.aboutStudentId === child.id) ?? withTutor[0];
+    return [
+      {
+        tutor,
+        subjects: joinAnd([...new Set(subjects.map((item) => subjectShort(item.curriculumId, item.subjectId)))]),
+        checks: checksLine(tutor),
+        messageHref: thread ? `/parent/messages?thread=${thread.id}` : "/parent/messages",
+      },
+    ];
+  });
   const nextTutor = next ? tutorOf(next.tutorId) : undefined;
 
   return (
@@ -192,42 +198,52 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
             )}
           </section>
 
-          <div className="flex flex-col gap-6">
-            {mainTutor ? (
-              <section className="flex flex-col gap-3" aria-labelledby="who-teaches">
-                <h2 id="who-teaches" className="text-[17px] font-bold text-foreground">
-                  Who is teaching {child.firstName}
-                </h2>
-                <div className="rounded-xl border border-border bg-card p-5">
-                  <div className="flex items-center gap-3">
-                    <Avatar initials={mainTutor.initials} size={36} />
-                    <div>
-                      <p className="text-[15px] font-bold text-foreground">{mainTutor.fullName}</p>
-                      <p className="text-xs text-muted-foreground">{mainTutor.headline}</p>
-                    </div>
-                  </div>
-                  <ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-foreground">
-                    {[
-                      mainTutor.verification.id === "verified" && mainTutor.verification.qualification === "verified"
-                        ? "ID and teaching qualification checked"
-                        : mainTutor.verification.id === "verified"
-                          ? "ID checked"
-                          : null,
-                      mainSubject ? teachesLine(mainTutor, mainSubject.curriculumId, mainSubject.subjectId) : null,
-                      "Lessons happen only in the app",
-                    ]
-                      .filter((line): line is string => Boolean(line))
-                      .map((line) => (
-                        <li key={line} className="flex items-start gap-2">
-                          <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-status-success-fg" />
-                          {line}
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              </section>
-            ) : null}
-          </div>
+          <section className="flex flex-col gap-3" aria-labelledby="child-tutors">
+            <h2 id="child-tutors" className="text-[17px] font-bold text-foreground">
+              {child.firstName}’s tutors
+            </h2>
+            {childTutors.length > 0 ? (
+              <div className="rounded-xl border border-border bg-card">
+                <ul className="divide-y divide-border">
+                  {childTutors.map(({ tutor, subjects, checks, messageHref }) => (
+                    <li key={tutor.id} className="flex items-center gap-3 p-4">
+                      <Avatar initials={tutor.initials} size={36} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[15px] font-bold text-foreground">{tutor.fullName}</p>
+                        <p className="text-xs text-muted-foreground">{subjects}</p>
+                        {checks ? (
+                          <p className="mt-1 flex items-center gap-1.5 text-xs text-foreground">
+                            <Check aria-hidden="true" className="size-3.5 shrink-0 text-status-success-fg" />
+                            {checks}
+                          </p>
+                        ) : null}
+                      </div>
+                      <Link
+                        href={messageHref}
+                        aria-label={`Message ${tutor.fullName}`}
+                        className={buttonVariants({ variant: "outline", size: "sm" })}
+                      >
+                        Message
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
+                  Lessons happen only in the app.
+                </p>
+              </div>
+            ) : (
+              <EmptyState
+                title="No tutors yet"
+                description={`Find a tutor for ${child.firstName} and book a first lesson.`}
+                action={
+                  <Link href="/parent/tutors" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                    Find tutors
+                  </Link>
+                }
+              />
+            )}
+          </section>
         </div>
       </div>
     </>
