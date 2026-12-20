@@ -27,9 +27,25 @@ import {
 import { attendanceView, courseLabel } from "@/lib/lessonStatus";
 
 type Params = Promise<{ lessonId: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-async function LessonSummary({ params }: { params: Params }) {
-  const { lessonId } = await params;
+/** Where the summary was opened from, so its back link returns there. Only these pages are allowed. */
+const BACK_TO: { path: string; label: string }[] = [
+  { path: "/student/resources", label: "Back to Resources" },
+  { path: "/student/lessons", label: "Back to my lessons" },
+];
+
+function backLink(from: string | string[] | undefined): { href: string; label: string } {
+  const value = Array.isArray(from) ? from[0] : from;
+  const match = value
+    ? BACK_TO.find(({ path }) => value === path || value.startsWith(`${path}?`))
+    : undefined;
+  return match && value ? { href: value, label: match.label } : { href: "/student/lessons", label: "Back to my lessons" };
+}
+
+async function LessonSummary({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+  const [{ lessonId }, query] = await Promise.all([params, searchParams]);
+  const back = backLink(query.from);
   const now = nowIso();
   const { student } = await getDemoSession();
   const lesson = await getLesson(lessonId);
@@ -60,8 +76,8 @@ async function LessonSummary({ params }: { params: Params }) {
         eyebrow="Lesson summary"
         title={lesson.title}
         subtitle={meta}
-        backHref="/student/lessons"
-        backLabel="Back to my lessons"
+        backHref={back.href}
+        backLabel={back.label}
         actions={attendance ? <StatusPill tone={attendance.tone}>{attendance.label}</StatusPill> : null}
       />
 
@@ -72,8 +88,8 @@ async function LessonSummary({ params }: { params: Params }) {
               title="Your summary isn’t ready yet"
               description={`${tutorShort} sends a short report after each lesson. It will show here.`}
               action={
-                <Link href="/student/lessons" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                  Back to my lessons
+                <Link href={back.href} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  {back.label}
                 </Link>
               }
             />
@@ -191,10 +207,16 @@ async function LessonSummary({ params }: { params: Params }) {
   );
 }
 
-export default function StudentLessonSummaryPage({ params }: { params: Params }) {
+export default function StudentLessonSummaryPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
   return (
     <Suspense fallback={<PageSkeleton layout="split" label="Loading lesson summary" />}>
-      <LessonSummary params={params} />
+      <LessonSummary params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
