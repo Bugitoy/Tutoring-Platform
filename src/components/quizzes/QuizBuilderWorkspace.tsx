@@ -193,8 +193,11 @@ type SavedDraftSnapshot = {
 
 const VALID_TABS = new Set<TabId>(["build", "documents", "bank", "flashcards", "past_papers", "syllabi"]);
 
+/** The old Library page linked to `?tab=past-papers`; its links now redirect here. */
+const TAB_ALIASES: Record<string, TabId> = { "past-papers": "past_papers" };
+
 function parseWorkspaceParams(params?: WorkspaceSearchParams, defaultTab: TabId = "documents"): WorkspaceNavState {
-  const rawTab = params?.tab;
+  const rawTab = params?.tab ? (TAB_ALIASES[params.tab] ?? params.tab) : undefined;
   const impliedBuild = Boolean(params?.quiz || params?.practice || params?.view === "editor");
   const tab: TabId =
     rawTab && VALID_TABS.has(rawTab as TabId) ? (rawTab as TabId) : impliedBuild ? "build" : defaultTab;
