@@ -1,4 +1,5 @@
 import { gridRange } from "@/lib/calendar";
+import { countMonth, type MonthProgress } from "@/lib/childSummary";
 import { addGaboroneDays, gaboroneDate } from "@/lib/format";
 import { LESSONS, OPEN_SLOTS, PAYMENT_REQUESTS } from "@/lib/mock/lessons";
 import { REPORTS } from "@/lib/mock/reports";
@@ -184,6 +185,18 @@ export async function getComingUp(studentId: string, now: string, limit: number)
   )
     .sort(byStart)
     .slice(0, limit);
+}
+
+/** Attendance and homework in a month ("2026-10") so far, and the lessons still to come in it. */
+export async function getChildMonth(studentId: string, month: string, now: string): Promise<MonthProgress> {
+  const lessons = LESSONS.filter((lesson) => lesson.studentId === studentId);
+  const ids = new Set(lessons.map((lesson) => lesson.id));
+  return countMonth(
+    lessons,
+    REPORTS.filter((report) => ids.has(report.lessonId)),
+    month,
+    now,
+  );
 }
 
 export type StudentTutor = {

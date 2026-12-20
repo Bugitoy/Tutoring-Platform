@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { countTerm, termLabel } from "./childSummary";
+import { countMonth, countTerm, termLabel } from "./childSummary";
 import { IDS, MOCK_NOW_ISO } from "./mock/ids";
 import { LESSONS } from "./mock/lessons";
 import { REPORTS, TERMS } from "./mock/reports";
@@ -57,5 +57,35 @@ describe("Parent · Home term counts (section 7.13)", () => {
     assert.equal(term.attended, 1);
     assert.equal(term.homeworkSet, 1);
     assert.equal(term.homeworkDone, 0);
+  });
+});
+
+describe("Parent · Home month cards (section 7.13)", () => {
+  it("counts Neo's October so far and the paid lessons still to come", () => {
+    assert.deepEqual(countMonth(lessonsOf(IDS.neo), REPORTS, "2026-10", now), {
+      attended: 8,
+      held: 9,
+      homeworkDone: 2,
+      homeworkSet: 2,
+      homeworkNotDue: 0,
+      stillToCome: 4,
+    });
+  });
+
+  it("leaves Lesego's cancelled lesson and not-yet-due homework out", () => {
+    assert.deepEqual(countMonth(lessonsOf(IDS.lesego), REPORTS, "2026-10", now), {
+      attended: 3,
+      held: 3,
+      homeworkDone: 2,
+      homeworkSet: 2,
+      homeworkNotDue: 1,
+      stillToCome: 1,
+    });
+  });
+
+  it("starts a new month empty, with only what is still to come", () => {
+    const month = countMonth(lessonsOf(IDS.neo), REPORTS, "2026-11", now);
+    assert.equal(month.held, 0);
+    assert.equal(month.stillToCome, 0, "the 1 Nov lesson is waiting for payment, so it doesn't count yet");
   });
 });

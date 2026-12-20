@@ -16,10 +16,19 @@ export type LessonCounts = {
   homeworkNotDue: number;
 };
 
+export type MonthProgress = LessonCounts & {
+  /** Paid lessons later this month that haven't ended yet. */
+  stillToCome: number;
+};
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function noon(yyyyMmDd: string) {
   return Date.parse(`${yyyyMmDd}T12:00:00+02:00`);
+}
+
+function endMs(lesson: Lesson) {
+  return Date.parse(lesson.start) + lesson.durationMin * 60000;
 }
 
 /** A lesson the family has paid for (missed ones were paid too). */
@@ -72,5 +81,16 @@ export function countTerm(term: Term, lessons: Lesson[], reports: Report[], now:
     termStart: term.start,
     ...countLessons(inTerm, reports, now),
     tutors: new Set(inTerm.filter(isPaid).map((lesson) => lesson.tutorId)).size,
+  };
+}
+
+/** One student's month ("2026-10") so far, plus the paid lessons still to come in it. */
+export function countMonth(lessons: Lesson[], reports: Report[], month: string, now: string): MonthProgress {
+  const nowMs = Date.parse(now);
+  const inMonth = lessons.filter((lesson) => gaboroneDate(lesson.start).slice(0, 7) === month);
+  return {
+    ...countLessons(inMonth, reports, now),
+    stillToCome: inMonth.filter((lesson) => (lesson.status === "booked" || lesson.status === "live") && endMs(lesson) > nowMs)
+      .length,
   };
 }
