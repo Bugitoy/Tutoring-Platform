@@ -684,6 +684,7 @@ export function ThanodiPaperPdfReader({
   onAddToDocuments,
   onDownloaded,
   onClose,
+  kindLabel,
 }: {
   paper: PastPaperEntry;
   tutorId: string;
@@ -694,6 +695,8 @@ export function ThanodiPaperPdfReader({
   onAddToDocuments?: () => void;
   onDownloaded?: () => void;
   onClose: () => void;
+  /** The subtitle's last word for a file that isn't a past paper, e.g. "PDF". */
+  kindLabel?: string;
 }) {
   const [viewMode, setViewMode] = useState<"paper" | "mark_scheme">("paper");
   const [attachedMarkScheme, setAttachedMarkScheme] = useState(false);
@@ -943,7 +946,7 @@ export function ThanodiPaperPdfReader({
   const subtitle = [
     curriculumName,
     subjectName,
-    viewMode === "mark_scheme" ? "Mark scheme" : paper.kind === "photo" ? "Photo" : "Past paper PDF",
+    viewMode === "mark_scheme" ? "Mark scheme" : (kindLabel ?? (paper.kind === "photo" ? "Photo" : "Past paper PDF")),
   ]
     .filter(Boolean)
     .join(" · ");

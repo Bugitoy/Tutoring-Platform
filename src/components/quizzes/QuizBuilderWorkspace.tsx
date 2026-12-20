@@ -67,7 +67,7 @@ import {
 } from "@/lib/boardDocuments";
 import { CURRICULA, getCurriculum } from "@/lib/curricula";
 import { saveCommunityQuestionPrefill } from "@/lib/communityPrefill";
-import type { QuizSourceDocument } from "@/lib/data/resources";
+import type { QuizSourceDocument, StudentFileRow } from "@/lib/data/resources";
 import { courseLabel } from "@/lib/lessonStatus";
 import type { Flashcard, FlashcardDeck } from "@/lib/flashcards";
 import { splitPaperWithoutAi, type PdfPageTextLayout } from "@/lib/pdfSplit";
@@ -278,6 +278,12 @@ type PickableDocument = {
   hiddenFromMyDocuments?: boolean;
 };
 
+/** What Practice / Exam needs from a document: one saved on this device, or one it loads from its link. */
+type PracticeDocument = Pick<
+  PickableDocument,
+  "id" | "name" | "kind" | "curriculumId" | "subjectId" | "markSchemeUrl" | "url"
+>;
+
 type SelectedSource = {
   document: PickableDocument;
   /** Raw bytes for PDFs, or Blob for photos. */
@@ -309,6 +315,7 @@ export function QuizBuilderWorkspace({
   geminiConfigured,
   initialDocId,
   initialSearchParams,
+  studentFiles,
   defaultCurriculumId,
 }: {
   tutorId: string;
@@ -316,6 +323,8 @@ export function QuizBuilderWorkspace({
   geminiConfigured: boolean;
   initialDocId?: string;
   initialSearchParams?: WorkspaceSearchParams;
+  /** Students only: their lesson notes and tutor files, shown in My documents. */
+  studentFiles?: readonly StudentFileRow[];
   /** Students only: Past papers opens on this curriculum. */
   defaultCurriculumId?: string;
 }) {
@@ -767,16 +776,42 @@ export function QuizBuilderWorkspace({
     [myDocuments],
   );
 
+  // A student's lesson and tutor files open by their link, like Thanodi's past papers: no re-uploading.
+  const studentFileDocuments = useMemo<PickableDocument[]>(
+    () =>
+      (studentFiles ?? []).flatMap((file) =>
+        file.url
+          ? [
+              {
+                id: file.id,
+                name: file.documentName,
+                kind: file.kind === "img" ? ("photo" as const) : ("pdf" as const),
+                addedAt: new Date(file.addedAt).toISOString(),
+                pageCount: file.pageCount ?? 1,
+                source: "library" as const,
+                url: file.url,
+                note: file.meta,
+                curriculumId: file.curriculumId,
+                subjectId: file.subjectId,
+              },
+            ]
+          : [],
+      ),
+    [studentFiles],
+  );
+
+  const isStudentFile = (documentId: string) => studentFileDocuments.some((doc) => doc.id === documentId);
+
   const allDocuments = useMemo<PickableDocument[]>(() => {
     const uploaded: PickableDocument[] = myDocuments.map((item) => ({
       ...item,
       hasStoredMarkScheme: Boolean(item.hasMarkScheme),
     }));
-    const library: PickableDocument[] = libraryDocuments
+    const library: PickableDocument[] = [...libraryDocuments, ...studentFileDocuments]
       .filter((item) => !savedDocumentNames.has(item.name.trim().toLowerCase()))
       .map((item) => ({ ...item }));
     return sortDocuments([...uploaded, ...library]);
-  }, [myDocuments, libraryDocuments, savedDocumentNames]);
+  }, [myDocuments, libraryDocuments, studentFileDocuments, savedDocumentNames]);
 
   const docSourceCounts = useMemo(
     () => ({
@@ -1262,7 +1297,7 @@ export function QuizBuilderWorkspace({
    * reuses a matching saved quiz if one already exists, otherwise runs our instant crop-only question &
    * mark-scheme splitter (falling back cleanly to page-by-page sheets for image-only scans).
    */
-  async function handlePracticeDocument(doc: MyDocumentEntry) {
+  async function handlePracticeDocument(doc: PracticeDocument) {
     setPracticingDocId(doc.id);
     try {
       const normalizedDocName = doc.name.trim().toLowerCase();
@@ -1281,9 +1316,18 @@ export function QuizBuilderWorkspace({
         }
       }
 
-      const file = await uploadFile(tutorId, doc.id);
+      // Saved documents are on this device; a student's lesson and tutor files load from their link.
+      let file: Blob | null | undefined = await uploadFile(tutorId, doc.id);
+      if (!file && doc.url) {
+        const response = await fetch(doc.url);
+        if (response.ok) file = await response.blob();
+      }
       if (!file) {
-        toast.error("Couldn’t load that file from this browser. Try re-adding it from Past papers.");
+        toast.error(
+          doc.url
+            ? "Couldn’t load that file. Check your connection and try again."
+            : "Couldn’t load that file from this browser. Try re-adding it from Past papers.",
+        );
         return;
       }
 
@@ -1359,7 +1403,9 @@ export function QuizBuilderWorkspace({
         resolvedCurriculumId = postMatch?.syllabus.curriculumId ?? resolvedCurriculumId;
         resolvedSubjectId = postMatch?.syllabus.subjectId ?? resolvedSubjectId;
         resolvedDuration = localResult.durationMinutes ?? postMatch?.component?.durationMinutes ?? null;
-        resolvedTitle = localResult.paperTitle || doc.name;
+        // A file opened from its link (a student's lesson or tutor file) keeps its own name; a saved paper
+        // takes the title printed on it.
+        resolvedTitle = (doc.url ? doc.name : localResult.paperTitle) || doc.name;
 
         if (localResult.questions.length > 0) {
           const neededMsPages = [
@@ -1633,7 +1679,10 @@ export function QuizBuilderWorkspace({
           ? { subject: selectedSubjectName }
           : undefined,
       );
-      const finalTitle = formatPaperTitle(mergedMeta, detectedTitle || selectedSource.document.name);
+      // A student's lesson or tutor file keeps its own name; other papers take the title printed on them.
+      const finalTitle = isStudentFile(selectedSource.document.id)
+        ? selectedSource.document.name
+        : formatPaperTitle(mergedMeta, detectedTitle || selectedSource.document.name);
 
       // 4. Normalise questions and crop every region from the crisp 1600 px rendered pages
       setSplittingStatus(`Cropping ${allRawQuestions.length} questions from the paper…`);
@@ -1800,7 +1849,10 @@ export function QuizBuilderWorkspace({
           ? { subject: selectedSubjectName }
           : undefined,
       );
-      const finalTitle = formatPaperTitle(mergedMeta, localResult.paperTitle || selectedSource.document.name);
+      // A student's lesson or tutor file keeps its own name; other papers take the title printed on them.
+      const finalTitle = isStudentFile(selectedSource.document.id)
+        ? selectedSource.document.name
+        : formatPaperTitle(mergedMeta, localResult.paperTitle || selectedSource.document.name);
 
       // 5. Render only the Mark Scheme pages referenced by matched questions (fast!)
       const neededMsPages = [
@@ -2461,6 +2513,21 @@ export function QuizBuilderWorkspace({
     });
   }
 
+  /** A card's "Make a quiz": go to Make a quiz with that document chosen, ready to split into questions. */
+  function makeQuizFrom(documentId: string) {
+    const index = allDocuments.findIndex((doc) => doc.id === documentId);
+    handleTabChange("build");
+    if (draftQuestions !== null || practicingSession) {
+      toast("You’re already working on a quiz. Save or close it to start one from this document.");
+      return;
+    }
+    if (index === -1) {
+      toast.error("Couldn’t find that document in Make a quiz.");
+      return;
+    }
+    void pickDocument(allDocuments[index], { jumpToPage: Math.floor(index / DOCS_PER_PAGE) + 1 });
+  }
+
   function askQuestionInCommunity(q: QuizQuestion, attemptImageUrl?: string) {
     const cropImg = attemptImageUrl || q.cropDataUrl || q.cropPages?.[0]?.dataUrl;
     const title = q.sourceDocumentName
@@ -2561,7 +2628,7 @@ export function QuizBuilderWorkspace({
             value="documents"
             className="h-9 flex-1 rounded-lg px-3.5 text-[13px] font-medium whitespace-nowrap text-text-secondary transition-colors not-data-active:hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-active:bg-primary data-active:font-semibold data-active:text-primary-foreground sm:flex-none"
           >
-            My documents · {uploads.length}
+            My documents · {uploads.length + (studentFiles?.length ?? 0)}
           </Tabs.Tab>
           <Tabs.Tab
             value="build"
@@ -2684,7 +2751,7 @@ export function QuizBuilderWorkspace({
                       ["all", "All", docSourceCounts.all],
                       ["uploads", "Uploads", docSourceCounts.uploads],
                       ["past_papers", "Past papers", docSourceCounts.past_papers],
-                      ["resources", "Resources", docSourceCounts.resources],
+                      ["resources", studentFiles ? "Lessons & tutors" : "Resources", docSourceCounts.resources],
                     ] as const
                   ).map(([value, label, count]) => (
                     <button
@@ -3656,6 +3723,13 @@ export function QuizBuilderWorkspace({
             onPracticeDocument={handlePracticeDocument}
             practicingDocId={practicingDocId}
             onBrowsePastPapers={() => handleTabChange("past_papers")}
+            onBrowseSyllabi={() => handleTabChange("syllabi")}
+            studentFiles={studentFiles}
+            onPracticeFile={(file) => {
+              const doc = studentFileDocuments.find((item) => item.id === file.id);
+              return doc ? handlePracticeDocument(doc) : Promise.resolve();
+            }}
+            onMakeQuiz={makeQuizFrom}
           />
         )}
       </Tabs.Panel>

@@ -3,19 +3,19 @@ import { io } from "next/cache";
 import { QuizBuilderWorkspace, type WorkspaceSearchParams } from "@/components/quizzes/QuizBuilderWorkspace";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { getDemoSession } from "@/lib/data/profiles";
-import { getQuizSourceDocuments } from "@/lib/data/resources";
+import { getQuizSourceDocuments, getStudentFiles } from "@/lib/data/resources";
 import { isGeminiConfigured } from "@/lib/gemini";
 
 async function StudentResources({ searchParams }: { searchParams: Promise<WorkspaceSearchParams> }) {
   await io();
   const [params, { student }] = await Promise.all([searchParams, getDemoSession()]);
-  const documents = await getQuizSourceDocuments(student.id);
+  const [documents, files] = await Promise.all([getQuizSourceDocuments(student.id), getStudentFiles(student.id)]);
 
   return (
     <>
       <PageHeader
         title="Resources"
-        subtitle="Study with flashcards, read official syllabi and past papers, manage your documents, and build practice quizzes."
+        subtitle="Your lesson notes and tutors’ files, past papers and syllabi, flashcards and practice quizzes, all in one place."
       />
       <QuizBuilderWorkspace
         tutorId={student.id}
@@ -23,6 +23,7 @@ async function StudentResources({ searchParams }: { searchParams: Promise<Worksp
         geminiConfigured={isGeminiConfigured()}
         initialDocId={params.doc}
         initialSearchParams={params}
+        studentFiles={files}
         defaultCurriculumId={student.learningProfile.curriculumId}
       />
     </>
