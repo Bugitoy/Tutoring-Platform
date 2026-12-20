@@ -13,6 +13,7 @@ import {
   type TimelineRowView,
   type UpNextView,
 } from "@/components/calendar/ParentTimeline";
+import { ParentWeekPhone } from "@/components/calendar/ParentWeekPhone";
 import { UrlSegmentedControl } from "@/components/shared/UrlSegmentedControl";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { buttonVariants } from "@/components/ui/button";
@@ -70,6 +71,7 @@ async function ParentCalendar({ searchParams }: { searchParams: SearchParams }) 
   const dateParam = one(query.date);
   const weekStart = isYmd(weekParam) ? weekStartOf(weekParam) : isYmd(dateParam) ? weekStartOf(dateParam) : thisWeek;
   const isThisWeek = weekStart === thisWeek;
+  const focusDate = isYmd(dateParam) && weekStartOf(dateParam) === weekStart ? dateParam : undefined;
 
   const { parent } = await getDemoSession();
   const children = await getChildrenForParent(parent.id);
@@ -206,7 +208,7 @@ async function ParentCalendar({ searchParams }: { searchParams: SearchParams }) 
         }
       />
 
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-4 hidden items-center gap-2 sm:flex">
         <Link
           href={weekHref(addGaboroneDays(weekStart, -7))}
           aria-label="Previous week"
@@ -233,7 +235,22 @@ async function ParentCalendar({ searchParams }: { searchParams: SearchParams }) 
         </h2>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <ParentWeekPhone
+        className="sm:hidden"
+        days={days}
+        today={today}
+        isThisWeek={isThisWeek}
+        weekTitle={formatWeekTitle(weekStart)}
+        summary={`${progress.lessons === 0 ? "No lessons" : plural(progress.lessons, "lesson")}${isThisWeek ? " this week" : ""}`}
+        waiting={progress.waiting}
+        prevHref={weekHref(addGaboroneDays(weekStart, -7))}
+        nextHref={weekHref(addGaboroneDays(weekStart, 7))}
+        thisWeekHref={weekHref(thisWeek)}
+        upNext={upNextView}
+        focusDate={focusDate}
+      />
+
+      <div className="hidden items-start gap-6 sm:grid lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="flex min-w-0 flex-col gap-4">
           {upNextView ? <UpNextCard view={upNextView} /> : null}
           <ParentTimeline days={days} />
