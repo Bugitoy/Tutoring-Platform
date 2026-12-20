@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { buttonVariants } from "@/components/ui/button";
 import { childKey, childLabel, pickChild } from "@/lib/children";
 import { nowIso } from "@/lib/clock";
-import { getComingUp, getLesson, getPendingPaymentRequests, getTutorsForStudent } from "@/lib/data/lessons";
+import { getChildMonth, getComingUp, getLesson, getPendingPaymentRequests, getTutorsForStudent } from "@/lib/data/lessons";
 import { getThreads } from "@/lib/data/messages";
 import { getChildrenForParent, getDemoSession, getStudent } from "@/lib/data/profiles";
 import { getReportsForParent, getTermProgress } from "@/lib/data/reports";
@@ -51,12 +51,13 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  const [tutors, requests, progress, reports, comingUp, teaching, threads] = await Promise.all([
+  const [tutors, requests, progress, reports, comingUp, month, teaching, threads] = await Promise.all([
     listTutors(),
     getPendingPaymentRequests(parent.id),
     getTermProgress(child.id, now),
     getReportsForParent(parent.id, child.id),
     getComingUp(child.id, now, 4),
+    getChildMonth(child.id, gaboroneDate(now).slice(0, 7), now),
     getTutorsForStudent(child.id),
     getThreads(parent.id),
   ]);
@@ -128,17 +129,16 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
 
         <div className="grid gap-4 md:grid-cols-2">
           <StatCard
-            label="Lessons attended this term"
-            value={progress && progress.held > 0 ? `${progress.attended} of ${progress.held}` : "None yet"}
-            progress={progress && progress.held > 0 ? Math.round((progress.attended / progress.held) * 100) : undefined}
+            label="Lessons attended this month"
+            value={month.held > 0 ? `${month.attended} of ${month.held}` : "None yet"}
+            subline={month.stillToCome > 0 ? `${month.stillToCome} more still to come` : undefined}
+            progress={month.held > 0 ? Math.round((month.attended / month.held) * 100) : undefined}
           />
           <StatCard
-            label="Homework handed in"
-            value={progress && progress.homeworkSet > 0 ? `${progress.homeworkDone} of ${progress.homeworkSet}` : "None due yet"}
-            subline={progress && progress.homeworkNotDue > 0 ? `${progress.homeworkNotDue} more not due yet` : undefined}
-            progress={
-              progress && progress.homeworkSet > 0 ? Math.round((progress.homeworkDone / progress.homeworkSet) * 100) : undefined
-            }
+            label="Homework handed in this month"
+            value={month.homeworkSet > 0 ? `${month.homeworkDone} of ${month.homeworkSet}` : "None due yet"}
+            subline={month.homeworkNotDue > 0 ? `${month.homeworkNotDue} more not due yet` : undefined}
+            progress={month.homeworkSet > 0 ? Math.round((month.homeworkDone / month.homeworkSet) * 100) : undefined}
           />
         </div>
 
