@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -11,18 +11,15 @@ import { cn } from "cn";
 type Turn = { from: "me" | "helper"; text: string };
 
 type StudyHelperProps = {
-  workingOn: string;
+  /** "BGCSE Mathematics 2023 · Paper 1, Q5", "Quadratics, part 1". Left out for a general question. */
+  workingOn?: string;
   /** "Ms. Kagiso Molefe" — who a flag goes to. */
   tutorName?: string;
+  /** Replaces the "Study helper" heading, e.g. with a sheet's title so the sheet is named by it. */
+  heading?: ReactNode;
+  /** Drops the card's border, for when the helper fills a sheet. */
+  bare?: boolean;
 };
-
-const OPENING: Turn[] = [
-  { from: "me", text: "Why does the answer use x = −2 and not x = 2?" },
-  {
-    from: "helper",
-    text: "The factors are (x + 2)(x − 4). For the first bracket to equal zero, x has to be −2. Try plugging −2 back in to check. What do you get?",
-  },
-];
 
 // TODO(spec): the real helper model isn't chosen; v1 answers from a few canned replies (section 7.6).
 const REPLIES: { match: RegExp; text: string }[] = [
@@ -51,10 +48,20 @@ function replyTo(question: string) {
   return REPLIES.find((reply) => reply.match.test(question))?.text ?? FALLBACK;
 }
 
-export function StudyHelper({ workingOn, tutorName }: StudyHelperProps) {
+function greeting(workingOn: string | undefined): Turn {
+  return {
+    from: "helper",
+    text: workingOn
+      ? `What would you like to work through in ${workingOn}? Tell me where you got stuck and I’ll explain the steps rather than give you the answer.`
+      : "What are you stuck on? Tell me the question or topic and I’ll explain the steps rather than give you the answer.",
+  };
+}
+
+/** The AI study helper: explains steps, never just the answer, and can pass a question to the tutor or the community. */
+export function StudyHelper({ workingOn, tutorName, heading, bare = false }: StudyHelperProps) {
   const id = useId();
   const router = useRouter();
-  const [turns, setTurns] = useState<Turn[]>(OPENING);
+  const [turns, setTurns] = useState<Turn[]>(() => [greeting(workingOn)]);
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState(false);
   const logRef = useRef<HTMLOListElement>(null);
@@ -64,7 +71,7 @@ export function StudyHelper({ workingOn, tutorName }: StudyHelperProps) {
     if (log) log.scrollTop = log.scrollHeight;
   }, [turns, thinking]);
 
-  const lastQuestion = [...turns].reverse().find((turn) => turn.from === "me")?.text ?? "";
+  const lastQuestion = [...turns].reverse().find((turn) => turn.from === "me")?.text ?? workingOn ?? "";
 
   function ask(event: FormEvent) {
     event.preventDefault();
@@ -85,16 +92,23 @@ export function StudyHelper({ workingOn, tutorName }: StudyHelperProps) {
   }
 
   return (
-    <section aria-labelledby={`${id}-title`} className="rounded-xl border border-border bg-card p-4">
+    <section
+      aria-labelledby={heading ? undefined : `${id}-title`}
+      className={cn("flex flex-col", bare ? "p-5" : "rounded-xl border border-border bg-card p-4")}
+    >
       <header className="mb-3 flex items-center gap-3">
-        <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-lg bg-navy text-on-navy">
+        <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-navy text-on-navy">
           <Sparkles className="size-4" />
         </span>
-        <div>
-          <h2 id={`${id}-title`} className="text-[15px] font-bold text-foreground">
-            Study helper
-          </h2>
-          <p className="text-xs text-muted-foreground">Working on: {workingOn}</p>
+        <div className="min-w-0">
+          {heading ?? (
+            <h2 id={`${id}-title`} className="text-[15px] font-bold text-foreground">
+              Study helper
+            </h2>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {workingOn ? `Working on: ${workingOn}` : "Ask about anything you’re studying"}
+          </p>
         </div>
       </header>
 
@@ -147,12 +161,7 @@ export function StudyHelper({ workingOn, tutorName }: StudyHelperProps) {
       </form>
 
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={flag}
-        >
+        <Button type="button" variant="outline" size="sm" onClick={flag}>
           Flag for my tutor
         </Button>
         <Button

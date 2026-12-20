@@ -42,6 +42,8 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { NoticeBox } from "@/components/shared/NoticeBox";
 import { StatusPill } from "@/components/shared/StatusPill";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { StudyHelper } from "@/components/resources/StudyHelper";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -152,6 +154,8 @@ type FolderRef = { curriculumId: string; subjectId: string };
 
 export type WorkspaceSearchParams = {
   doc?: string;
+  /** Students: opens the study helper on this topic, e.g. a lesson's title. */
+  helper?: string;
   tab?: string;
   view?: string;
   quiz?: string;
@@ -316,6 +320,7 @@ export function QuizBuilderWorkspace({
   initialDocId,
   initialSearchParams,
   studentFiles,
+  studyHelper,
   defaultCurriculumId,
 }: {
   tutorId: string;
@@ -325,10 +330,24 @@ export function QuizBuilderWorkspace({
   initialSearchParams?: WorkspaceSearchParams;
   /** Students only: their lesson notes and tutor files, shown in My documents. */
   studentFiles?: readonly StudentFileRow[];
+  /** Students only: the study helper, with who its flags go to. */
+  studyHelper?: { tutorName?: string };
   /** Students only: Past papers opens on this curriculum. */
   defaultCurriculumId?: string;
 }) {
   const router = useRouter();
+  // The helper opens on a topic from `?helper=` (a lesson's "Ask the study helper"), or on a practice question.
+  const [helper, setHelper] = useState<{ open: boolean; workingOn?: string }>(() => ({
+    open: Boolean(studyHelper && initialSearchParams?.helper),
+    workingOn: initialSearchParams?.helper || undefined,
+  }));
+  const askHelper = studyHelper
+    ? (q: QuizQuestion) =>
+        setHelper({
+          open: true,
+          workingOn: q.sourceDocumentName ? `${q.sourceDocumentName}, Q${q.number}` : `Q${q.number} · ${q.topic}`,
+        })
+    : undefined;
   const initialNav = parseWorkspaceParams(initialSearchParams, initialDocId ? "build" : "documents");
   const [tab, setTab] = useState<TabId>(initialNav.tab);
   const [myDocReaderId, setMyDocReaderId] = useState<string | null>(
@@ -2662,24 +2681,46 @@ export function QuizBuilderWorkspace({
           </Tabs.Tab>
         </Tabs.List>
 
-        {tab === "bank" && bankUnconfirmedTotal > 0 ? (
-          <button
-            type="button"
-            onClick={() => {
-              setUnconfirmedOnly((v) => !v);
-              setBankPage(1);
-            }}
-            aria-pressed={unconfirmedOnly}
-            className={
-              unconfirmedOnly
-                ? "ml-auto rounded-full bg-status-warning-fg px-3.5 py-1.5 text-xs font-semibold text-white transition-colors"
-                : "ml-auto rounded-full bg-status-warning-bg px-3.5 py-1.5 text-xs font-semibold text-status-warning-fg transition-opacity hover:opacity-90"
-            }
-          >
-            Needs confirmation ({bankUnconfirmedTotal})
-          </button>
-        ) : null}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {tab === "bank" && bankUnconfirmedTotal > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setUnconfirmedOnly((v) => !v);
+                setBankPage(1);
+              }}
+              aria-pressed={unconfirmedOnly}
+              className={
+                unconfirmedOnly
+                  ? "ml-auto rounded-full bg-status-warning-fg px-3.5 py-1.5 text-xs font-semibold text-white transition-colors"
+                  : "ml-auto rounded-full bg-status-warning-bg px-3.5 py-1.5 text-xs font-semibold text-status-warning-fg transition-opacity hover:opacity-90"
+              }
+            >
+              Needs confirmation ({bankUnconfirmedTotal})
+            </button>
+          ) : null}
+          {studyHelper ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => setHelper({ open: true })}>
+              <Sparkles aria-hidden="true" />
+              Study helper
+            </Button>
+          ) : null}
+        </div>
       </div>
+
+      {studyHelper ? (
+        <Sheet open={helper.open} onOpenChange={(open) => setHelper((current) => ({ ...current, open }))}>
+          <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-md">
+            <StudyHelper
+              key={helper.workingOn ?? "anything"}
+              workingOn={helper.workingOn}
+              tutorName={studyHelper.tutorName}
+              heading={<SheetTitle className="text-[15px] font-bold text-foreground">Study helper</SheetTitle>}
+              bare
+            />
+          </SheetContent>
+        </Sheet>
+      ) : null}
 
       {/* ──────────────── TAB 1: BUILD FROM PAPER ──────────────── */}
       <Tabs.Panel value="build" className="flex flex-col gap-5 outline-none">
@@ -2698,6 +2739,7 @@ export function QuizBuilderWorkspace({
             geminiConfigured={geminiConfigured}
             onBack={exitPracticeSession}
             onAskCommunity={askQuestionInCommunity}
+            onAskHelper={askHelper}
           />
         ) : draftQuestions === null ? (
           <div className="flex flex-col gap-5">
@@ -3711,6 +3753,7 @@ export function QuizBuilderWorkspace({
             geminiConfigured={geminiConfigured}
             onBack={() => setDocPracticeSession(null)}
             onAskCommunity={askQuestionInCommunity}
+            onAskHelper={askHelper}
           />
         ) : (
           <MyDocumentsTab

@@ -2,14 +2,21 @@ import { Suspense } from "react";
 import { io } from "next/cache";
 import { QuizBuilderWorkspace, type WorkspaceSearchParams } from "@/components/quizzes/QuizBuilderWorkspace";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { getMainTutorId } from "@/lib/data/lessons";
 import { getDemoSession } from "@/lib/data/profiles";
 import { getQuizSourceDocuments, getStudentFiles } from "@/lib/data/resources";
+import { getTutor } from "@/lib/data/tutors";
 import { isGeminiConfigured } from "@/lib/gemini";
 
 async function StudentResources({ searchParams }: { searchParams: Promise<WorkspaceSearchParams> }) {
   await io();
   const [params, { student }] = await Promise.all([searchParams, getDemoSession()]);
-  const [documents, files] = await Promise.all([getQuizSourceDocuments(student.id), getStudentFiles(student.id)]);
+  const [documents, files, mainTutorId] = await Promise.all([
+    getQuizSourceDocuments(student.id),
+    getStudentFiles(student.id),
+    getMainTutorId(student.id),
+  ]);
+  const tutor = mainTutorId ? await getTutor(mainTutorId) : undefined;
 
   return (
     <>
@@ -24,6 +31,7 @@ async function StudentResources({ searchParams }: { searchParams: Promise<Worksp
         initialDocId={params.doc}
         initialSearchParams={params}
         studentFiles={files}
+        studyHelper={{ tutorName: tutor?.fullName }}
         defaultCurriculumId={student.learningProfile.curriculumId}
       />
     </>

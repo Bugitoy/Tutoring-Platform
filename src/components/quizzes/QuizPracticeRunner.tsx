@@ -10,6 +10,7 @@ import {
   Clock,
   Flag,
   ImagePlus,
+  Lightbulb,
   Loader2,
   MessageCircleQuestion,
   RotateCcw,
@@ -146,6 +147,7 @@ export function QuizPracticeRunner({
   geminiConfigured,
   onBack,
   onAskCommunity,
+  onAskHelper,
 }: {
   quiz: SavedQuiz;
   questions: readonly QuizQuestion[];
@@ -153,6 +155,8 @@ export function QuizPracticeRunner({
   geminiConfigured: boolean;
   onBack: () => void;
   onAskCommunity?: (q: QuizQuestion, attemptImageUrl?: string) => void;
+  /** Students only: opens the study helper on this question. */
+  onAskHelper?: (q: QuizQuestion) => void;
 }) {
   const [mode, setMode] = useState<PracticeMode>("practice");
   const [submitted, setSubmitted] = useState(false);
@@ -419,6 +423,12 @@ export function QuizPracticeRunner({
               <BookmarkPlus className="size-3" aria-hidden="true" />
               Save for next class
             </Button>
+            {onAskHelper ? (
+              <Button type="button" variant="ghost" size="xs" onClick={() => onAskHelper(q)}>
+                <Lightbulb className="size-3" aria-hidden="true" />
+                Ask the study helper
+              </Button>
+            ) : null}
             {onAskCommunity ? (
               <Button type="button" variant="ghost" size="xs" onClick={() => void handleAskCommunityClick(q)}>
                 <MessageCircleQuestion className="size-3" aria-hidden="true" />
@@ -777,6 +787,12 @@ export function QuizPracticeRunner({
                       <BookmarkPlus className="size-3.5" aria-hidden="true" />
                       Save for next class
                     </Button>
+                    {onAskHelper ? (
+                      <Button type="button" variant="ghost" size="xs" onClick={() => onAskHelper(activeQuestion)}>
+                        <Lightbulb className="size-3.5" aria-hidden="true" />
+                        Ask the study helper
+                      </Button>
+                    ) : null}
                     {onAskCommunity ? (
                       <Button
                         type="button"
