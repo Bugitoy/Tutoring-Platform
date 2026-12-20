@@ -92,7 +92,7 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
       },
     ];
   });
-  const calendarHref = (date?: string) => `/parent/calendar?child=${key}${date ? `&date=${date}` : ""}`;
+  const calendarHref = (date?: string) => `/parent/calendar?child=${key}${date ? `&date=${date}#day-${date}` : ""}`;
 
   return (
     <>

@@ -48,7 +48,8 @@ export function RequestCheckout({
     try {
       const result = await payRequest(requestId);
       toast.success("Lesson booked");
-      router.push(`/parent/calendar?date=${gaboroneDate(result.start)}`);
+      const day = gaboroneDate(result.start);
+      router.push(`/parent/calendar?date=${day}#day-${day}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not pay for this lesson.");
       setPending(false);
