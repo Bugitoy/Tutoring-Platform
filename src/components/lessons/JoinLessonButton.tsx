@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Video } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { joinIsOpen } from "@/lib/lessonStatus";
 
-const JOIN_OPENS_MIN = 10;
 export const MINUTE = 60_000;
 
 /** The demo clock, moving on in real time while the page stays open. */
@@ -29,8 +29,7 @@ type JoinLessonButtonProps = {
 /** Opens 10 minutes before the start and stays open until the lesson ends. */
 export function JoinLessonButton({ lessonId, start, durationMin, now }: JoinLessonButtonProps) {
   const clock = useDemoClock(now).getTime();
-  const startMs = new Date(start).getTime();
-  const open = clock >= startMs - JOIN_OPENS_MIN * MINUTE && clock < startMs + durationMin * MINUTE;
+  const open = joinIsOpen({ start, durationMin }, clock);
 
   if (open) {
     return (

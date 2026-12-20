@@ -29,6 +29,16 @@ type StatusContext = {
 
 const SOON_MINUTES = 120;
 
+/** The lesson room opens this many minutes before the start. */
+export const JOIN_OPENS_MIN = 10;
+
+/** Whether the lesson room is open at `at`: from 10 minutes before the start until the end. */
+export function joinIsOpen(lesson: { start: string; durationMin: number }, at: string | number): boolean {
+  const atMs = typeof at === "number" ? at : new Date(at).getTime();
+  const startMs = new Date(lesson.start).getTime();
+  return atMs >= startMs - JOIN_OPENS_MIN * 60_000 && atMs < startMs + lesson.durationMin * 60_000;
+}
+
 export function lessonStatusKey(lesson: Lesson, now: string): StatusKey {
   switch (lesson.status) {
     case "awaiting_payment":
