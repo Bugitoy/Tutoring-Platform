@@ -71,6 +71,7 @@ export function PastPapersTab({
   readingPaperId,
   onReadingPaperIdChange,
   onAddToDocuments,
+  defaultCurriculumId,
 }: {
   tutorId: string;
   /** Official Thanodi-provided library documents (filtered to past papers). */
@@ -88,10 +89,14 @@ export function PastPapersTab({
     subjectId: string,
     options?: { silent?: boolean },
   ) => Promise<void>;
+  /** Students: open on their own curriculum (from the learning profile), already expanded. */
+  defaultCurriculumId?: string;
 }) {
   const [query, setQuery] = useState("");
-  const [curriculumFilter, setCurriculumFilter] = useState(ALL);
-  const [expandedCurricula, setExpandedCurricula] = useState<Set<string>>(() => new Set());
+  const [curriculumFilter, setCurriculumFilter] = useState(defaultCurriculumId ?? ALL);
+  const [expandedCurricula, setExpandedCurricula] = useState<Set<string>>(
+    () => new Set(defaultCurriculumId ? [defaultCurriculumId] : []),
+  );
   const [addingPaperId, setAddingPaperId] = useState<string | null>(null);
 
   async function handleAdd(

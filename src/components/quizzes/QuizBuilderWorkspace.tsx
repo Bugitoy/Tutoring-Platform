@@ -309,12 +309,15 @@ export function QuizBuilderWorkspace({
   geminiConfigured,
   initialDocId,
   initialSearchParams,
+  defaultCurriculumId,
 }: {
   tutorId: string;
   libraryDocuments: readonly QuizSourceDocument[];
   geminiConfigured: boolean;
   initialDocId?: string;
   initialSearchParams?: WorkspaceSearchParams;
+  /** Students only: Past papers opens on this curriculum. */
+  defaultCurriculumId?: string;
 }) {
   const router = useRouter();
   const initialNav = parseWorkspaceParams(initialSearchParams, initialDocId ? "build" : "documents");
@@ -3682,6 +3685,7 @@ export function QuizBuilderWorkspace({
           readingPaperId={pastPaperReaderId}
           onReadingPaperIdChange={handlePastPaperReaderChange}
           onAddToDocuments={handleAddPastPaperToDocuments}
+          defaultCurriculumId={defaultCurriculumId}
         />
       </Tabs.Panel>
 

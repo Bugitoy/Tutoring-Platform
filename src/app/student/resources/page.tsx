@@ -23,6 +23,7 @@ async function StudentResources({ searchParams }: { searchParams: Promise<Worksp
         geminiConfigured={isGeminiConfigured()}
         initialDocId={params.doc}
         initialSearchParams={params}
+        defaultCurriculumId={student.learningProfile.curriculumId}
       />
     </>
   );
