@@ -58,12 +58,12 @@ export async function postLessonChat(lessonId: string, role: RoomRole, text: str
   return attempt(async () => sendLessonChat(lessonId, await sessionUserId(role), text, nowIso()));
 }
 
-/** Tutors only: share a PDF or photo in the lesson chat. It's added to the student's Library too. */
+/** Tutors only: share a PDF or photo in the lesson chat. It's added to the student's Resources too. */
 export async function shareLessonChatFile(lessonId: string, role: RoomRole, file: Pick<FileRef, "name" | "kind" | "sizeKb">) {
   return attempt(async () => {
     if (role !== "tutor") throw new Error("Only the tutor can share files in the lesson.");
     const result = await shareLessonFile(lessonId, await sessionUserId(role), file, nowIso());
-    revalidatePath("/student/library");
+    revalidatePath("/student/resources");
     return result;
   });
 }

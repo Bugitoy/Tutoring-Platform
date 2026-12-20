@@ -228,7 +228,7 @@ export interface LessonChatMessage {
   sentAt: string;
   /** Empty for a shared file. */
   text: string;
-  /** A document the tutor shared in the lesson; it's also added to the student's Library. */
+  /** A document the tutor shared in the lesson; it's also added to the student's Resources. */
   file?: FileRef;
   readAt?: string;
 }
@@ -429,19 +429,27 @@ export interface TopicProgress {
   percent: number;
 }
 
-export interface LibraryItem {
+/**
+ * A file in a student's Resources → My documents: the notes written up after one of their lessons,
+ * or a file a tutor shared with them.
+ */
+export interface StudentFile {
   id: string;
   title: string;
   meta: string;
   kind: "pdf" | "img";
   sizeMb: number;
   savedOffline: boolean;
-  tab: "notes" | "past-papers" | "from-tutors";
+  source: "notes" | "shared";
   curriculumId: string;
   subjectId: string;
-  /** Lesson notes and tutor files belong to one student; past papers are for everyone. */
-  studentId?: string;
-  addedAt?: string;
+  studentId: string;
+  addedAt: string;
+  /**
+   * The lesson it belongs to: its notes, or a file shared during it. Files with a lesson are listed
+   * under that lesson in "From my lessons"; files shared in Messages have none ("From my tutors").
+   */
+  lessonId?: string;
 }
 
 export interface LeaderboardRow {

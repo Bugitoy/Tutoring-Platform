@@ -1,5 +1,6 @@
-// Makes the sample documents behind the mock Library and Resources (public/samples), which the
-// whiteboard's Documents tab opens until there's file storage. Run again after changing them:
+// Makes the sample documents behind the mock Resources (public/samples): tutors' resources, students'
+// lesson notes and tutor files, and a past paper. The reader and the whiteboard's Documents tab open
+// them until there's file storage. Run again after changing them:
 //   node scripts/make-sample-documents.mjs
 // The PDFs are made with pdf-lib; the parabola template is drawn as an SVG and saved as a PNG with
 // the installed Microsoft Edge (Playwright).
@@ -181,6 +182,192 @@ const DOCUMENTS = [
         "",
         "Pressure",
         "p = F / A          p = density × g × h",
+      ],
+    ]),
+  },
+
+  // A worksheet Ms. Molefe shares during the 22 October lesson (listed under that lesson in Resources).
+  {
+    file: "lib-roots-check.pdf",
+    title: "Check your roots",
+    by: "Ms. Kagiso Molefe · shared during the lesson · BGCSE Mathematics",
+    pages: questions(
+      [
+        "Solve x² - 2x - 8 = 0. Put both roots back into the equation to check them.",
+        "Solve x² + x - 12 = 0.",
+        "Solve x² - 9 = 0.",
+        "Solve x² + 7x + 10 = 0, then check each root.",
+      ],
+      4,
+    ),
+  },
+
+  // Neo's lesson notes (Resources → My documents → From my lessons). Plain characters only: the
+  // standard PDF font has no minus sign (−) or ≤, so these use "-" and words.
+  {
+    file: "lib-notes-oct-22.pdf",
+    title: "Quadratics, part 1 · lesson notes",
+    by: "Ms. Kagiso Molefe · BGCSE Mathematics · Thursday 22 October",
+    pages: notes([
+      [
+        "Key points",
+        "To solve a factorised quadratic, set each bracket to zero and solve it.",
+        "(x + 2) = 0 gives x = -2. Don't just read the number off the bracket.",
+        "Always check a root by putting it back into the original equation.",
+        "",
+        "Factorising x² - 5x + 6",
+        "Find two numbers that multiply to 6 and add to -5: they are -2 and -3.",
+        "So x² - 5x + 6 = (x - 2)(x - 3), and x² - 5x + 6 = 0 gives x = 2 or x = 3.",
+        "",
+        "Roots from the graph",
+        "The roots are where the parabola y = x² - 5x + 6 crosses the x-axis: x = 2 and x = 3.",
+      ],
+      [
+        "Whiteboard",
+        "Solve x² - 2x - 8 = 0.",
+        "Two numbers that multiply to -8 and add to -2: -4 and +2.",
+        "So (x - 4)(x + 2) = 0.",
+        "x - 4 = 0 gives x = 4          x + 2 = 0 gives x = -2",
+        "Check x = -2: (-2)² - 2(-2) - 8 = 4 + 4 - 8 = 0. Correct.",
+        "",
+        "Watch the signs",
+        "When the constant is negative, the two numbers have different signs.",
+        "",
+        "Homework",
+        "Past paper 2023, Paper 1, questions 4 to 7. Due Saturday 24 October.",
+      ],
+    ]),
+  },
+  {
+    file: "lib-notes-oct-20.pdf",
+    title: "Completing the square · lesson notes",
+    by: "Ms. Kagiso Molefe · BGCSE Mathematics · Tuesday 20 October",
+    pages: notes([
+      [
+        "Key points",
+        "Completing the square turns x² + bx into a perfect square plus a constant.",
+        "x² + bx = (x + b/2)² - (b/2)²",
+        "Halve the number in front of x, square it, and take it away again.",
+        "",
+        "Example",
+        "x² + 6x + 5 = (x + 3)² - 9 + 5 = (x + 3)² - 4",
+        "The smallest value is -4, when x = -3.",
+      ],
+      [
+        "Whiteboard",
+        "Solve x² + 6x + 5 = 0 by completing the square.",
+        "So (x + 3)² - 4 = 0, which gives (x + 3)² = 4.",
+        "x + 3 = 2 or x + 3 = -2",
+        "x = -1 or x = -5",
+        "",
+        "Fractions in brackets",
+        "x² + 5x = (x + 5/2)² - 25/4. Keep the fraction; don't round it.",
+        "",
+        "Homework",
+        "Worksheet 6, questions 1 to 10.",
+      ],
+    ]),
+  },
+  {
+    file: "lib-notes-oct-18.pdf",
+    title: "Speed, distance and time · lesson notes",
+    by: "Thato Sebego · BGCSE Physics · Sunday 18 October",
+    pages: notes([
+      [
+        "Key points",
+        "speed = distance / time          distance = speed × time          time = distance / speed",
+        "Cover the one you want in the triangle: d on top, s and t underneath.",
+        "",
+        "Units",
+        "Use metres and seconds (m/s), or kilometres and hours (km/h). Don't mix them.",
+        "To change km/h into m/s, divide by 3.6. To change m/s into km/h, multiply by 3.6.",
+      ],
+      [
+        "Whiteboard",
+        "A bus travels 90 km in 1.5 hours. Find its average speed.",
+        "speed = 90 / 1.5 = 60 km/h, which is 60 / 3.6 = 16.7 m/s.",
+        "",
+        "Distance-time graphs",
+        "The gradient (steepness) of a distance-time graph is the speed.",
+        "A flat line means the object has stopped.",
+        "",
+        "Practice",
+        "5 practice questions on speed, distance and time.",
+      ],
+    ]),
+  },
+  {
+    file: "lib-notes-oct-15.pdf",
+    title: "Graphs of quadratics · lesson notes",
+    by: "Ms. Kagiso Molefe · BGCSE Mathematics · Thursday 15 October",
+    pages: notes([
+      [
+        "Key points",
+        "The graph of y = ax² + bx + c is a parabola: a U shape when a is positive.",
+        "The roots are where the curve crosses the x-axis.",
+        "The line of symmetry is halfway between the roots, at x = -b / 2a.",
+        "The turning point lies on the line of symmetry.",
+      ],
+      [
+        "Whiteboard",
+        "Draw y = x² - 4x + 3 for x from 0 to 4.",
+        "x:   0     1     2     3     4",
+        "y:   3     0    -1     0     3",
+        "Roots: x = 1 and x = 3. Line of symmetry: x = 2. Turning point: (2, -1).",
+        "",
+        "Sketching tips",
+        "Join the points with a smooth curve, not straight lines.",
+        "Label the roots and the turning point.",
+      ],
+    ]),
+  },
+  {
+    file: "lib-notes-oct-13.pdf",
+    title: "Inequalities · lesson notes",
+    by: "Ms. Kagiso Molefe · BGCSE Mathematics · Tuesday 13 October",
+    pages: notes([
+      [
+        "Key points",
+        "Solve an inequality like an equation, step by step.",
+        "When you multiply or divide by a negative number, turn the sign around.",
+        "Show the answer on a number line: an open circle for < or >, a filled one",
+        "when the end value is included.",
+      ],
+      [
+        "Whiteboard",
+        "Solve 3x - 5 < 7.",
+        "3x < 12, so x < 4.",
+        "",
+        "Solve -2x < 6.",
+        "Divide by -2 and turn the sign around: x > -3.",
+        "",
+        "Integers",
+        "List the integers n with -3 < n < 2: they are -2, -1, 0 and 1.",
+      ],
+    ]),
+  },
+  {
+    file: "lib-notes-oct-08.pdf",
+    title: "Simultaneous equations · lesson notes",
+    by: "Ms. Kagiso Molefe · BGCSE Mathematics · Thursday 8 October",
+    pages: notes([
+      [
+        "Key points",
+        "Two equations, two unknowns: find the x and y that make both true.",
+        "Elimination: add or take away the equations so one letter disappears.",
+        "Substitution: make one letter the subject, then put it into the other equation.",
+        "Check your answer in both equations.",
+      ],
+      [
+        "Whiteboard",
+        "Solve 2x + y = 7 and x - y = 2.",
+        "Add them: 3x = 9, so x = 3.",
+        "Then 2(3) + y = 7, so y = 1.",
+        "Check: 3 - 1 = 2. Correct.",
+        "",
+        "Substitution",
+        "Solve y = 2x - 1 and 3x + y = 9.",
+        "3x + (2x - 1) = 9, so 5x = 10, x = 2 and y = 3.",
       ],
     ]),
   },

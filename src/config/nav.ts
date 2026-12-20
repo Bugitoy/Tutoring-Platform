@@ -1,7 +1,6 @@
 import {
   Video,
   Search,
-  BookOpen,
   Users,
   MessageSquare,
   CreditCard,
@@ -23,7 +22,6 @@ export const NAV: Record<Role, NavItem[]> = {
   student: [
     { label: "My lessons", href: "/student/lessons", icon: Video },
     { label: "Find tutors", href: "/student/tutors", icon: Search },
-    { label: "Library", href: "/student/library", icon: BookOpen },
     { label: "Resources", href: "/student/resources", icon: Folder },
     { label: "Community", href: "/student/community", icon: Globe },
     { label: "Messages", href: "/student/messages", icon: MessageSquare },
@@ -70,7 +68,7 @@ export const ROLE_HOME: Record<Role, string> = {
 };
 
 export const MOBILE_TAB_HREFS: Record<Role, string[]> = {
-  student: ["/student/lessons", "/student/tutors", "/student/library", "/student/messages"],
+  student: ["/student/lessons", "/student/tutors", "/student/resources", "/student/messages"],
   parent: ["/parent", "/parent/calendar", "/parent/tutors", "/parent/messages"],
   tutor: ["/tutor", "/tutor/calendar", "/tutor/students", "/tutor/messages"],
 };

@@ -13,7 +13,7 @@ import {
   setVideoQuality,
   shareLessonFile,
 } from "./data/room";
-import { LIBRARY_ITEMS } from "./mock/resources";
+import { STUDENT_FILES } from "./mock/resources";
 import { lessonStatusView } from "./lessonStatus";
 import { IDS, MOCK_NOW_ISO } from "./mock/ids";
 import { LESSONS } from "./mock/lessons";
@@ -182,7 +182,7 @@ describe("lesson chat", () => {
     assert.equal(again.messages, first.messages);
   });
 
-  it("lets only the tutor share a PDF or photo, and adds it to the student's Library", async () => {
+  it("lets only the tutor share a PDF or photo, and adds it to the student's Resources under that lesson", async () => {
     const { message } = await shareLessonFile(PM, IDS.molefe, { name: " Factorising.pdf ", kind: "pdf", sizeKb: 210.4 }, MOCK_NOW_ISO);
     assert.deepEqual(message.file && { name: message.file.name, kind: message.file.kind, sizeKb: message.file.sizeKb }, {
       name: "Factorising.pdf",
@@ -190,9 +190,10 @@ describe("lesson chat", () => {
       sizeKb: 210,
     });
     assert.ok(unreadCount(await getLessonChat(PM, IDS.neo), IDS.neo) >= 1, "a shared file is unread like a message");
-    const saved = LIBRARY_ITEMS.find((item) => item.id === `lib-${message.id}`);
+    const saved = STUDENT_FILES.find((item) => item.id === `lib-${message.id}`);
     assert.equal(saved?.studentId, IDS.neo);
-    assert.equal(saved?.tab, "from-tutors");
+    assert.equal(saved?.source, "shared");
+    assert.equal(saved?.lessonId, PM);
     await assert.rejects(shareLessonFile(PM, IDS.neo, { name: "mine.pdf", kind: "pdf", sizeKb: 10 }, MOCK_NOW_ISO));
     await assert.rejects(shareLessonFile(PM, IDS.masego, { name: "x.pdf", kind: "pdf", sizeKb: 10 }, MOCK_NOW_ISO));
     await assert.rejects(shareLessonFile(PM, IDS.molefe, { name: "big.pdf", kind: "pdf", sizeKb: 11 * 1024 }, MOCK_NOW_ISO));

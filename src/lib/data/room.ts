@@ -1,6 +1,6 @@
 import { LESSONS } from "@/lib/mock/lessons";
 import { REPORTS } from "@/lib/mock/reports";
-import { LIBRARY_ITEMS } from "@/lib/mock/resources";
+import { STUDENT_FILES } from "@/lib/mock/resources";
 import { LESSON_CHAT, LESSON_CHAT_SEED, ROOM_BOARDS } from "@/lib/mock/room";
 import { getTutorById } from "@/lib/mock/tutors";
 import { getStudentById } from "@/lib/mock/users";
@@ -80,7 +80,7 @@ function newChatMessage(lessonId: string, senderId: string, now: string) {
 
 /**
  * The tutor shares a document (PDF or photo) in the lesson chat. It's also added to the student's
- * Library, as when a tutor shares a file in Messages.
+ * Resources, under that lesson in My documents → From my lessons.
  * TODO(spec): no file storage yet; the backend uploads the file and gives the message a `url` to open it.
  */
 export async function shareLessonFile(
@@ -102,18 +102,19 @@ export async function shareLessonFile(
   LESSON_CHAT.push(message);
 
   const tutor = getTutorById(lesson.tutorId);
-  LIBRARY_ITEMS.unshift({
+  STUDENT_FILES.unshift({
     id: `lib-${message.id}`,
     title: name,
-    meta: `Shared by ${tutor?.fullName ?? "your tutor"} in a lesson`,
+    meta: `Shared by ${tutor?.fullName ?? "your tutor"} during the lesson`,
     kind: file.kind,
     sizeMb: Math.round((sizeKb / 1024) * 10) / 10,
     savedOffline: false,
-    tab: "from-tutors",
+    source: "shared",
     curriculumId: lesson.curriculumId,
     subjectId: lesson.subjectId,
     studentId: lesson.studentId,
     addedAt: message.sentAt,
+    lessonId: lesson.id,
   });
   return { message };
 }

@@ -1,6 +1,8 @@
-import { DOCUMENT_SAMPLES, LIBRARY_ITEMS, RESOURCES, SYLLABUS_DOCUMENTS } from "@/lib/mock/resources";
+import { LESSONS } from "@/lib/mock/lessons";
+import { DOCUMENT_SAMPLES, RESOURCES, STUDENT_FILES, SYLLABUS_DOCUMENTS } from "@/lib/mock/resources";
+import { getTutorById } from "@/lib/mock/tutors";
 import { sortDocuments, type DocumentEntry } from "@/lib/boardDocuments";
-import type { LibraryItem, Resource, ResourceInput, SyllabusDocument } from "@/lib/types";
+import type { Resource, ResourceInput, StudentFile, SyllabusDocument } from "@/lib/types";
 
 export async function getTutorResources(tutorId: string): Promise<Resource[]> {
   return RESOURCES.filter((resource) => resource.tutorId === tutorId);
@@ -15,19 +17,41 @@ export async function getSyllabusDocuments(): Promise<SyllabusDocument[]> {
   return SYLLABUS_DOCUMENTS;
 }
 
-/** The student's own notes and tutor files, plus past papers for their curriculum. Newest first. */
-export async function getLibraryItems(studentId: string, curriculumId: string): Promise<LibraryItem[]> {
-  return LIBRARY_ITEMS.filter((item) =>
-    item.studentId ? item.studentId === studentId : item.curriculumId === curriculumId,
-  ).sort((a, b) => (b.addedAt ?? "").localeCompare(a.addedAt ?? ""));
+/** A student file as Resources lists it: where to read it when it's stored, and its lesson. */
+export type StudentFileRow = StudentFile & {
+  /** The name it goes by in the reader, Practice and Make a quiz: "Quadratics, part 1 · Notes and whiteboard". */
+  documentName: string;
+  url?: string;
+  pageCount?: number;
+  lesson?: { id: string; title: string; start: string; tutorName: string };
+};
+
+/** A student's lesson notes and the files their tutors shared, newest first. */
+export async function getStudentFiles(studentId: string): Promise<StudentFileRow[]> {
+  return STUDENT_FILES.filter((file) => file.studentId === studentId)
+    .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
+    .map((file) => {
+      const found = file.lessonId ? LESSONS.find((lesson) => lesson.id === file.lessonId) : undefined;
+      const lesson = found
+        ? { id: found.id, title: found.title, start: found.start, tutorName: getTutorById(found.tutorId)?.fullName ?? "your tutor" }
+        : undefined;
+      // TODO(spec): until there's file storage, only the mock files with a sample can be opened.
+      const sample = DOCUMENT_SAMPLES[file.id];
+      return {
+        ...file,
+        documentName: lesson ? `${lesson.title} · ${file.title}` : file.title,
+        lesson,
+        ...(sample ? { url: sample.url, pageCount: file.kind === "img" ? 1 : sample.pageCount } : {}),
+      };
+    });
 }
 
 /** v1 only flips the flag; the service worker and Cache API do the real saving later. */
-export async function setSavedOffline(studentId: string, itemId: string, saved: boolean): Promise<LibraryItem> {
-  const item = LIBRARY_ITEMS.find((entry) => entry.id === itemId && (!entry.studentId || entry.studentId === studentId));
-  if (!item) throw new Error("We couldn’t find that file.");
-  item.savedOffline = saved;
-  return item;
+export async function setSavedOffline(studentId: string, fileId: string, saved: boolean): Promise<StudentFile> {
+  const file = STUDENT_FILES.find((entry) => entry.id === fileId && entry.studentId === studentId);
+  if (!file) throw new Error("We couldn’t find that file.");
+  file.savedOffline = saved;
+  return file;
 }
 
 export async function addResource(tutorId: string, input: ResourceInput, now: string): Promise<Resource> {
@@ -88,7 +112,7 @@ export async function getRoomDocuments(role: "tutor" | "student", viewerId: stri
       ? RESOURCES.filter((resource) => resource.tutorId === viewerId).flatMap((resource) =>
           entry(resource.id, resource.title, resource.kind, resource.updatedAt, "My resources"),
         )
-      : LIBRARY_ITEMS.filter((item) => item.tab === "from-tutors" && item.studentId === viewerId).flatMap((item) =>
+      : STUDENT_FILES.filter((item) => item.source === "shared" && item.studentId === viewerId).flatMap((item) =>
           entry(item.id, item.title.replace(/\.pdf$/i, "").replaceAll("_", " "), item.kind, item.addedAt, item.meta),
         );
   return sortDocuments(documents);

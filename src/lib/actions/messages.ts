@@ -27,7 +27,7 @@ export async function shareThreadFile(viewer: Viewer, threadId: string, file: Pi
   return attempt(async () => {
     await shareFile(threadId, await sessionUserId(viewer), file, nowIso());
     refresh();
-    revalidatePath("/student/library");
+    revalidatePath("/student/resources");
     return {};
   });
 }

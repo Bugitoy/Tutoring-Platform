@@ -30,7 +30,7 @@ import {
   getStudentMonthTotals,
 } from "./data/payments";
 import { getChildrenForParent, updateParentProfile, updateStudentProfile } from "./data/profiles";
-import { getLibraryItems, setSavedOffline } from "./data/resources";
+import { getStudentFiles, setSavedOffline } from "./data/resources";
 import { cascadeProfile, profileLine, subjectTags, validateLearningProfile, yearOptions } from "./learningProfile";
 import { IDS, MOCK_NOW_ISO } from "./mock/ids";
 import { MESSAGES } from "./mock/messages";
@@ -100,13 +100,14 @@ describe("Messages (section 7.10)", () => {
     await assert.rejects(sendMessage("thread-dineo-molefe", IDS.neo, { text: "hi" }, now));
   });
 
-  it("adds files a tutor shares to the student's Library", async () => {
-    const before = (await getLibraryItems(IDS.neo, "bgcse")).length;
+  it("adds files a tutor shares to the student's Resources", async () => {
+    const before = (await getStudentFiles(IDS.neo)).length;
     await shareFile("thread-neo-molefe", IDS.molefe, { name: "Quadratics_recap.pdf", kind: "pdf", sizeKb: 512 }, now);
-    const items = await getLibraryItems(IDS.neo, "bgcse");
+    const items = await getStudentFiles(IDS.neo);
     assert.equal(items.length, before + 1);
     const added = items.find((item) => item.title === "Quadratics_recap.pdf");
-    assert.equal(added?.tab, "from-tutors");
+    assert.equal(added?.source, "shared");
+    assert.equal(added?.lessonId, undefined, "a file shared in Messages isn't tied to a lesson");
     assert.equal(added?.subjectId, "mathematics");
   });
 
@@ -190,17 +191,41 @@ describe("Payments stay in step with bookings (sections 7.11 and 7.16)", () => {
   });
 });
 
-describe("Library (section 7.6)", () => {
-  it("shows 12 saved files, 48 MB, for Neo", async () => {
-    const saved = (await getLibraryItems(IDS.neo, "bgcse")).filter((item) => item.savedOffline);
-    assert.equal(saved.length, 12);
-    assert.equal(Math.round(saved.reduce((sum, item) => sum + item.sizeMb, 0) * 10) / 10, 48);
+describe("Resources · lesson notes and tutor files (section 7.6)", () => {
+  it("lists Neo's 7 lesson files and 3 from Messages, newest first, 8 of them saved offline (34.8 MB)", async () => {
+    const files = await getStudentFiles(IDS.neo);
+    const own = files.filter((file) => file.title !== "Quadratics_recap.pdf");
+    assert.equal(own.filter((file) => file.lessonId).length, 7);
+    assert.equal(own.filter((file) => file.source === "notes").length, 6);
+    assert.equal(own.filter((file) => !file.lessonId).length, 3);
+    assert.deepEqual(own.slice(0, 3).map((file) => file.id), ["lib-notes-oct-22", "lib-roots-check", "lib-forces-warmup"]);
+    const saved = own.filter((file) => file.savedOffline);
+    assert.equal(saved.length, 8);
+    assert.equal(Math.round(saved.reduce((sum, file) => sum + file.sizeMb, 0) * 10) / 10, 34.8);
+  });
+
+  it("links lesson notes to their lesson, and gives every stored file a copy to read", async () => {
+    const files = await getStudentFiles(IDS.neo);
+    const notes = files.find((file) => file.id === "lib-notes-oct-22");
+    assert.equal(notes?.lessonId, "lesson-neo-oct-22-am");
+    assert.deepEqual([notes?.url, notes?.pageCount], ["/samples/lib-notes-oct-22.pdf", 2]);
+    assert.deepEqual(notes?.lesson && { title: notes.lesson.title, tutor: notes.lesson.tutorName }, {
+      title: "Quadratics, part 1",
+      tutor: "Ms. Kagiso Molefe",
+    });
+    // Named with its lesson in the reader, Practice and Make a quiz, so files from different lessons don't clash.
+    assert.equal(notes?.documentName, "Quadratics, part 1 · Notes and whiteboard");
+    const shared = files.find((file) => file.id === "lib-roots-check");
+    assert.deepEqual([shared?.source, shared?.lessonId], ["shared", "lesson-neo-oct-22-am"]);
+    assert.equal(files.find((file) => file.id === "lib-factorising-set")?.url, "/samples/lib-factorising-set.pdf");
+    // A file just shared in Messages has no stored copy yet.
+    assert.equal(files.find((file) => file.title === "Quadratics_recap.pdf")?.url, undefined);
   });
 
   it("toggles offline saving, but not on another student's files", async () => {
-    const item = await setSavedOffline(IDS.neo, "lib-maths-2023-p2", true);
-    assert.equal(item.savedOffline, true);
-    await setSavedOffline(IDS.neo, "lib-maths-2023-p2", false);
+    const file = await setSavedOffline(IDS.neo, "lib-forces-warmup", true);
+    assert.equal(file.savedOffline, true);
+    await setSavedOffline(IDS.neo, "lib-forces-warmup", false);
     await assert.rejects(setSavedOffline(IDS.lesego, "lib-notes-oct-22", true));
   });
 });

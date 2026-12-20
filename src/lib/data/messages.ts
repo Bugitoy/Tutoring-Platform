@@ -1,5 +1,5 @@
 import { formatBookingWhen } from "@/lib/format";
-import { LIBRARY_ITEMS } from "@/lib/mock/resources";
+import { STUDENT_FILES } from "@/lib/mock/resources";
 import { IDS } from "@/lib/mock/ids";
 import { LESSONS } from "@/lib/mock/lessons";
 import { MESSAGES, THREADS } from "@/lib/mock/messages";
@@ -162,14 +162,14 @@ export async function shareFile(
     const course = LESSONS.filter((lesson) => lesson.tutorId === tutor.id && lesson.studentId === student.id)
       .sort((a, b) => a.start.localeCompare(b.start))
       .at(-1);
-    LIBRARY_ITEMS.unshift({
+    STUDENT_FILES.unshift({
       id: `lib-${message.id}`,
       title: name,
       meta: `Shared by ${tutor.fullName} in Messages`,
       kind: file.kind,
       sizeMb: Math.round((file.sizeKb / 1024) * 10) / 10,
       savedOffline: false,
-      tab: "from-tutors",
+      source: "shared",
       curriculumId: course?.curriculumId ?? student.learningProfile.curriculumId,
       subjectId: course?.subjectId ?? student.learningProfile.subjectIds[0] ?? "",
       studentId: student.id,

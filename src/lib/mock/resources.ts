@@ -1,4 +1,4 @@
-import type { LibraryItem, Resource, SyllabusDocument } from "@/lib/types";
+import type { Resource, StudentFile, SyllabusDocument } from "@/lib/types";
 import { IDS, cat } from "./ids";
 
 export const RESOURCES: Resource[] = [
@@ -141,56 +141,50 @@ export const SYLLABUS_DOCUMENTS: SyllabusDocument[] = [
   },
 ];
 
-const paper = (
+const notes = (
   id: string,
-  subject: "Mathematics" | "Physics",
-  year: number,
-  number: 1 | 2,
+  date: string,
+  tutor: string,
+  subjectId: string,
   sizeMb: number,
-  savedOffline: boolean,
-  meta = "Past paper with marking scheme",
-): LibraryItem => ({
+  lessonId: string,
+): StudentFile => ({
   id,
-  title: `BGCSE ${subject} ${year} · Paper ${number}`,
-  meta,
-  kind: "pdf",
-  sizeMb,
-  savedOffline,
-  tab: "past-papers",
-  curriculumId: "bgcse",
-  subjectId: subject.toLowerCase(),
-});
-
-const notes = (id: string, title: string, date: string, tutor: string, subjectId: string, sizeMb: number): LibraryItem => ({
-  id,
-  title,
-  meta: `Lesson notes and whiteboard · ${tutor}`,
+  title: "Notes and whiteboard",
+  meta: `Written up by ${tutor} after the lesson`,
   kind: "pdf",
   sizeMb,
   savedOffline: true,
-  tab: "notes",
+  source: "notes",
   curriculumId: "bgcse",
   subjectId,
   studentId: IDS.neo,
   addedAt: cat(date, "18:00"),
+  lessonId,
 });
 
-export const LIBRARY_ITEMS: LibraryItem[] = [
-  paper("lib-maths-2023-p1", "Mathematics", 2023, 1, 3.1, true),
-  paper("lib-maths-2023-p2", "Mathematics", 2023, 2, 3.4, false),
-  paper("lib-maths-2022-p1", "Mathematics", 2022, 1, 4.0, false, "Past paper · worked solutions by Ms. Molefe"),
-  paper("lib-maths-2022-p2", "Mathematics", 2022, 2, 3.2, true),
-  paper("lib-maths-2021-p1", "Mathematics", 2021, 1, 2.9, false),
-  paper("lib-physics-2023-p1", "Physics", 2023, 1, 3.6, true),
-  paper("lib-physics-2023-p2", "Physics", 2023, 2, 3.3, true),
-  paper("lib-physics-2022-p1", "Physics", 2022, 1, 3.8, false),
-
-  notes("lib-notes-oct-22", "Quadratics, part 1 · 22 Oct", "2026-10-22", "Ms. Kagiso Molefe", "mathematics", 4.2),
-  notes("lib-notes-oct-20", "Completing the square · 20 Oct", "2026-10-20", "Ms. Kagiso Molefe", "mathematics", 3.8),
-  notes("lib-notes-oct-18", "Speed, distance and time · 18 Oct", "2026-10-18", "Thato Sebego", "physics", 5.1),
-  notes("lib-notes-oct-15", "Graphs of quadratics · 15 Oct", "2026-10-15", "Ms. Kagiso Molefe", "mathematics", 4.6),
-  notes("lib-notes-oct-13", "Inequalities · 13 Oct", "2026-10-13", "Ms. Kagiso Molefe", "mathematics", 3.9),
-  notes("lib-notes-oct-08", "Simultaneous equations · 8 Oct", "2026-10-08", "Ms. Kagiso Molefe", "mathematics", 4.4),
+/** Students' lesson notes and the files their tutors share, in lessons or in Messages (Resources → My documents). */
+export const STUDENT_FILES: StudentFile[] = [
+  notes("lib-notes-oct-22", "2026-10-22", "Ms. Kagiso Molefe", "mathematics", 4.2, "lesson-neo-oct-22-am"),
+  {
+    id: "lib-roots-check",
+    title: "Roots_check.pdf",
+    meta: "Shared by Ms. Kagiso Molefe during the lesson",
+    kind: "pdf",
+    sizeMb: 0.3,
+    savedOffline: false,
+    source: "shared",
+    curriculumId: "bgcse",
+    subjectId: "mathematics",
+    studentId: IDS.neo,
+    addedAt: cat("2026-10-22", "15:40"),
+    lessonId: "lesson-neo-oct-22-am",
+  },
+  notes("lib-notes-oct-20", "2026-10-20", "Ms. Kagiso Molefe", "mathematics", 3.8, "lesson-neo-oct-20"),
+  notes("lib-notes-oct-18", "2026-10-18", "Thato Sebego", "physics", 5.1, "lesson-neo-oct-18"),
+  notes("lib-notes-oct-15", "2026-10-15", "Ms. Kagiso Molefe", "mathematics", 4.6, "lesson-neo-oct-15"),
+  notes("lib-notes-oct-13", "2026-10-13", "Ms. Kagiso Molefe", "mathematics", 3.9, "lesson-neo-oct-13"),
+  notes("lib-notes-oct-08", "2026-10-08", "Ms. Kagiso Molefe", "mathematics", 4.4, "lesson-neo-oct-08"),
 
   {
     id: "lib-forces-warmup",
@@ -199,7 +193,7 @@ export const LIBRARY_ITEMS: LibraryItem[] = [
     kind: "pdf",
     sizeMb: 0.2,
     savedOffline: false,
-    tab: "from-tutors",
+    source: "shared",
     curriculumId: "bgcse",
     subjectId: "physics",
     studentId: IDS.neo,
@@ -212,7 +206,7 @@ export const LIBRARY_ITEMS: LibraryItem[] = [
     kind: "pdf",
     sizeMb: 4.5,
     savedOffline: true,
-    tab: "from-tutors",
+    source: "shared",
     curriculumId: "bgcse",
     subjectId: "mathematics",
     studentId: IDS.neo,
@@ -225,14 +219,13 @@ export const LIBRARY_ITEMS: LibraryItem[] = [
     kind: "pdf",
     sizeMb: 4.3,
     savedOffline: true,
-    tab: "from-tutors",
+    source: "shared",
     curriculumId: "bgcse",
     subjectId: "physics",
     studentId: IDS.neo,
     addedAt: cat("2026-10-11", "11:05"),
   },
 ];
-
 
 /**
  * The sample files behind the mock documents the whiteboard's Documents tab opens (public/samples,
@@ -248,6 +241,13 @@ export const DOCUMENT_SAMPLES: Record<string, { url: string; pageCount: number; 
   "lib-forces-warmup": { url: "/samples/lib-forces-warmup.pdf", pageCount: 1 },
   "lib-factorising-set": { url: "/samples/lib-factorising-set.pdf", pageCount: 4 },
   "lib-physics-formulas": { url: "/samples/lib-physics-formulas.pdf", pageCount: 2 },
+  "lib-notes-oct-22": { url: "/samples/lib-notes-oct-22.pdf", pageCount: 2 },
+  "lib-roots-check": { url: "/samples/lib-roots-check.pdf", pageCount: 1 },
+  "lib-notes-oct-20": { url: "/samples/lib-notes-oct-20.pdf", pageCount: 2 },
+  "lib-notes-oct-18": { url: "/samples/lib-notes-oct-18.pdf", pageCount: 2 },
+  "lib-notes-oct-15": { url: "/samples/lib-notes-oct-15.pdf", pageCount: 2 },
+  "lib-notes-oct-13": { url: "/samples/lib-notes-oct-13.pdf", pageCount: 2 },
+  "lib-notes-oct-08": { url: "/samples/lib-notes-oct-08.pdf", pageCount: 2 },
   "syl-bgcse-maths-2023-p1": {
     url: "/samples/syl-bgcse-maths-2023-p1.pdf",
     pageCount: 3,
