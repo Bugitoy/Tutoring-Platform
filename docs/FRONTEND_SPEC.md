@@ -91,7 +91,7 @@ can also find and pay for tutors themselves.
 
 | Role | Who | Main jobs |
 | --- | --- | --- |
-| **Student** | Primary to A Level / IB learners. Older students may earn their own money. | Join lessons, read lesson summaries, study in the Library, ask the Community, find and book tutors, pay or ask a parent to pay |
+| **Student** | Primary to A Level / IB learners. Older students may earn their own money. | Join lessons, read lesson summaries, study in Resources, ask the Community, find and book tutors, pay or ask a parent to pay |
 | **Parent** | Pays for and supervises one or more children | See children's calendar and reports, find and book tutors, pay (including children's payment requests), message tutors, manage children's permissions |
 | **Tutor** | Teachers, university students, specialists | Teach lessons, write after-class reports, set availability and prices, choose what they teach, share resources, track earnings |
 
@@ -156,7 +156,7 @@ src/
       lessons/[lessonId]/page.tsx
       tutors/page.tsx
       tutors/[tutorId]/book/page.tsx
-      library/page.tsx
+      resources/page.tsx         # Resources (section 7.6); /student/library redirects here
       community/page.tsx
       community/[questionId]/page.tsx
       community/leaderboard/page.tsx
@@ -188,6 +188,7 @@ src/
     shared/                    # StatusPill, StatCard, EmptyState, Avatar, SectionCard…
     lessons/                   # NextLessonHero, JoinLessonButton, HomeworkCard…
     calendar/                  # WeekTimeline, MonthView, WeekPhone, ViewSwitch
+    resources/                 # StudyHelper
     tutors/                    # CurriculumFilter, TutorCard, TeachingPicker…
     booking/                   # SlotPicker, WhoPaysPicker, CardForm, OrderSummary…
     lesson-room/               # VideoStage, CallControls, QualitySwitch, Whiteboard…
@@ -398,7 +399,6 @@ The minimum tap target is **44×44px** everywhere.
 | --- | --- |
 | My lessons / video | `Video` |
 | Find tutors | `Search` |
-| Library | `BookOpen` |
 | Community | `Users` |
 | Messages | `MessageSquare` |
 | Payments | `CreditCard` |
@@ -598,7 +598,7 @@ a **scrolling content area on the right**.
 │                      │                                                            │
 │ ▸ My lessons  ◀active│  ┌───────────────────────────────┐  ┌──────────────────┐  │
 │   Find tutors        │  │ Main column (flex 3)          │  │ Side column      │  │
-│   Library            │  │ cards, lists, tables          │  │ (flex 2, ≥300px) │  │
+│   Resources          │  │ cards, lists, tables          │  │ (flex 2, ≥300px) │  │
 │   Community          │  │                               │  │ help, summaries  │  │
 │   Messages           │  └───────────────────────────────┘  └──────────────────┘  │
 │   Payments           │                                                            │
@@ -635,7 +635,7 @@ each one. Both students and tutors open the **live lesson room** (`/lesson/[id]`
 flowchart LR
   S(["Student shell<br/>/student"]) --> S1["My lessons<br/>(calendar)"]
   S --> S2["Find tutors"]
-  S --> S3["Library"]
+  S --> S3["Resources"]
   S --> S4["Community"]
   S --> S5["Messages"]
   S --> S6["Payments"]
@@ -682,7 +682,7 @@ flowchart LR
 
 ```ts
 // src/config/nav.ts
-import { Video, Search, BookOpen, Users, MessageSquare, CreditCard, Home, Calendar,
+import { Video, Search, Users, MessageSquare, CreditCard, Home, Calendar,
          FileText, Clock, Folder, Wallet, User, type LucideIcon } from "lucide-react";
 
 export type Role = "student" | "parent" | "tutor";
@@ -692,7 +692,7 @@ export const NAV: Record<Role, NavItem[]> = {
   student: [
     { label: "My lessons",  href: "/student/lessons",   icon: Video },
     { label: "Find tutors", href: "/student/tutors",    icon: Search },
-    { label: "Library",     href: "/student/library",   icon: BookOpen },
+    { label: "Resources",   href: "/student/resources", icon: Folder },
     { label: "Community",   href: "/student/community", icon: Users },
     { label: "Messages",    href: "/student/messages",  icon: MessageSquare },
     { label: "Payments",    href: "/student/payments",  icon: CreditCard },
@@ -774,7 +774,7 @@ When a student can't book (for example Lesego), hide **Find tutors** from the si
 | `/student/lessons/[lessonId]` | Lesson summary | Student shell |
 | `/student/tutors` | Find tutors | Student shell |
 | `/student/tutors/[tutorId]/book` | Book & pay (who pays?) | Student shell |
-| `/student/library` | Library | Student shell |
+| `/student/resources` | Resources (old `/student/library` links redirect here) | Student shell |
 | `/student/community` | Community feed | Student shell |
 | `/student/community/[questionId]` | Question and answers | Student shell |
 | `/student/community/leaderboard` | Leaderboard | Student shell |
@@ -805,8 +805,10 @@ Use query parameters for selected state, so links can be shared and the back but
 | `?child=neo` | Parent pages |
 | `?level=secondary&system=national&curriculum=bgcse&subject=mathematics` | Find tutors |
 | `?thread=…` | Messages |
-| `?tab=past-papers` | Library and Resources tabs |
+| `?tab=past_papers` | Resources tabs (Library's old `past-papers` still works) |
 | `?view=week`, `?month=2026-11`, `?week=2026-10-19` | Student · My lessons |
+| `?from=/student/resources` | Lesson summary: where its back link returns |
+| `?helper=Quadratics, part 1` | Resources: opens the study helper on that topic |
 | `?student=…` | Tutor · Students |
 
 ### 6.2 Screen index and screenshot filenames
@@ -821,7 +823,7 @@ Export each canvas board as a PNG to `docs/design/screens/<file>`.
 | 4 | Student | Lesson summary | Student · Lesson summary | `student-lesson-summary.png` | |
 | 5 | Student | Find tutors | Student · Find tutors (new filters) | `student-find-tutors.png` | ✅ |
 | 6 | Student | Book & pay | Student · Book & pay (who pays?) | `student-book-pay.png` | |
-| 7 | Student | Library | Student · Library | `student-library.png` | |
+| 7 | Student | Library (merged into Resources, section 7.6) | Student · Library | `student-library.png` | |
 | 8 | Student | Community feed | Student · Community feed | `student-community.png` | |
 | 9 | Student | Question | Student · Community question | `student-question.png` | |
 | 10 | Student | Leaderboard | Student · Community leaderboard | `student-leaderboard.png` | |
@@ -1134,7 +1136,7 @@ flowchart TD
     place.) The board can't be scrolled inside its card (`overflow: clip`).
   - **The side panel** has three tabs, icons only (named in their tooltips and for screen readers):
     **Find on canvas**, **Assets** and **Documents** (Stage 5d.2, below). **Assets** is Excalidraw's
-    Library, renamed so it isn't confused with the student's Library page: your own shapes, and
+    Library, renamed so it isn't confused with Resources (or the old Library page): your own shapes, and
     "Browse libraries" for community ones. The menu's **Documents** and **Assets** open the panel on
     that tab; **Find on canvas** (also Ctrl+F) on its Search tab. Excalidraw's separate Library
     button is hidden: the menu has it.
@@ -1359,8 +1361,9 @@ flowchart TD
 - **Documents** (Stage 5d.2; ☰ → Documents, or the panel's third tab; `DocumentsPanel`): the PDFs and
   photos you can bring onto the board, newest first.
   - **The tutor's:** their lesson uploads and their Resources ("My resources").
-  - **The student's:** their own lesson uploads and the files their tutors shared with them (the
-    Library's "From tutors": "From Ms. Kagiso Molefe · 20 questions with answers").
+  - **The student's:** their own lesson uploads and the files their tutors shared with them, in
+    Messages or during a lesson (as in Resources → My documents: "From Ms. Kagiso Molefe · 20
+    questions with answers"). Lesson notes aren't listed.
   - **Each entry:** a preview of the first page (44×56, on white), the name (two lines at most), "3
     pages · 20 Oct" ("Photo" for a photo; the year only when it isn't this year's, in Botswana
     time), and where it's from ("My resources", "Uploaded on this device", or the tutor's line).
@@ -1479,9 +1482,10 @@ flowchart TD
   person's short name ("Neo", "Ms. Molefe") for theirs.
 - **Tutors can share documents** with a paperclip button (`aria-label` "Share a PDF or photo") to
   the left of the message box. Students don't see it. PDFs and photos up to 10 MB, as in Messages.
-  The file shows as an attachment card (`AttachmentBubble`) with "Added to your Library · 210 KB"
-  for the student or "Added to Neo’s Library · 210 KB" for the tutor, counts as unread like a
-  message, and is added to the student's Library under "From tutors" ("Shared by … in a lesson").
+  The file shows as an attachment card (`AttachmentBubble`) with "Added to your Resources · 210 KB"
+  for the student or "Added to Neo’s Resources · 210 KB" for the tutor, counts as unread like a
+  message, and is added to the student's Resources under that lesson (My documents → From my
+  lessons, "Shared by … during the lesson").
   TODO(spec): until there's file storage only the name and size are kept; the backend uploads the
   file so it can be opened.
 - After a message is saved, the sender's app sends a "new message" ping over the call's data channel
@@ -1690,9 +1694,14 @@ subject in its colour), and "Ms. Kagiso Molefe · 60 min · homework done" (from
 **Purpose:** what happened in a class, what to do next. It is produced from the tutor's after-class
 report (section 8.3).
 
-**Layout:** "← Back to my lessons", then a header with eyebrow "LESSON SUMMARY", the title
+**Layout:** a back link, then a header with eyebrow "LESSON SUMMARY", the title
 "Quadratics, part 1", the meta "Wed 22 Oct, 15:00–16:00 · Ms. Kagiso Molefe · BGCSE Maths · video
 lesson" and an attendance pill on the right ("Attended on time").
+
+**Back link:** it returns to where the summary was opened from, given in `?from=`: "← Back to
+Resources" from Resources' Open lesson, or "← Back to my lessons" at the same month and day, or the
+same week, from My lessons' View summary. Only those two pages are accepted; anything else (or nothing)
+goes back to My lessons. The "Your summary isn’t ready yet" box offers the same link.
 
 **Main column (flex 3), in order:**
 1. **Key takeaways:** 3 bullets. Caption: "Drafted from the lesson by the study helper and checked by
@@ -1708,11 +1717,11 @@ lesson" and an attendance pill on the right ("Attended on time").
 **Side column (flex 2):**
 1. **Homework card** (2px `--highlight-border`):
    - Eyebrow "HOMEWORK · DUE FRI 24 OCT", the task, and "About 30 minutes".
-   - Buttons: **Open past paper** (links to the Library) and **Mark as done**, which switches to a
+   - Buttons: **Open past paper** (links to Resources → Past papers) and **Mark as done**, which switches to a
      success pill "Homework done".
 2. **Next lesson** (navy): title, time and **Join video lesson**.
-3. **Still unsure about something?** Three links: "Ask the study helper about this lesson", "Message
-   Ms. Molefe" and "Ask the community".
+3. **Still unsure about something?** Three links: "Ask the study helper about this lesson" (opens
+   Resources with the study helper on this lesson), "Message Ms. Molefe" and "Ask the community".
 4. **How was this lesson?** Five 44×44 star buttons, with aria-labels "Rate 1 out of 5" and so on.
 
 ---
@@ -1864,33 +1873,68 @@ new lesson selected.
 
 ---
 
-### 7.6 Student · Library — `/student/library`
+### 7.6 Student · Resources — `/student/resources`
 
-![Student · Library](./design/screens/student-library.png)
+![Student · Library (before the merge)](./design/screens/student-library.png)
 
-**Main column:**
-- The title, the subtitle "Your lesson notes, past papers and resources from tutors, filtered to the
-  BGCSE syllabus." and a success pill "12 files saved for offline · 48 MB · open them without using data".
-- Tabs: **My lesson notes**, **Past papers** (default in the design) and **From tutors**.
-- A **Search** input (placeholder "e.g. quadratics, 2023 Paper 2") and a **Subject** select, defaulting
-  to the student's subjects.
-- A file list. Each row has a type tile ("PDF", on `--accent`), a title such as "BGCSE Mathematics
-  2023 · Paper 1", meta such as "Past paper with marking scheme", a size and an action:
+Library and Resources were two places to study from, which confused students, so **Library was merged
+into Resources** and taken out of the menu (on phones, Resources takes its bottom tab). `/student/library`
+redirects here (`redirects` in `next.config.ts`), and its old `?tab=past-papers` opens the Past papers
+tab. The design image is the old Library page.
 
-  | State | Action | Look |
-  | --- | --- | --- |
-  | Not downloaded | **Download** | Outline primary |
-  | Saved | **Saved offline** | Success fill |
+The page is the Resources workspace (`QuizBuilderWorkspace`, shared with Parent · Resources and Tutor ·
+Resources) with the student's own files and the study helper added:
+- **Title:** "Resources", subtitle "Your lesson notes and tutors’ files, past papers and syllabi,
+  flashcards and practice quizzes, all in one place."
+- **Tabs:** My documents (with a count), Make a quiz, Question bank, Flashcards, Past papers and
+  Syllabi, and a **Study helper** button on the right.
 
-  Offline saving uses the Cache API through a service worker later. In v1 it just toggles the state.
+**My documents** (`MyDocumentsTab`):
+- The header: "Notes from your lessons, files your tutors shared, past papers you added and your own
+  uploads…", **Upload document**, and a success line "8 files saved for offline · 34.8 MB · open them
+  without using data".
+- **Search** ("Search your notes, tutor files, past papers or uploads…") and **filters** in section
+  order, each with a count: All, Uploads, From my lessons, From my tutors, Past papers, Syllabi. A filter
+  shows just its section.
+- **Sections**, top to bottom, each with its own pages (6 files or 3 lessons a page; 12 or 6 when a
+  filter shows one section; searching or changing filter goes back to page 1):
+  1. **My uploads:** PDFs and photos the student uploaded, kept on the device.
+  2. **From my lessons:** a block per lesson, newest first, with its title, "Thu 22 Oct · Ms. Kagiso
+     Molefe · 2 files" and **Open lesson** (its summary, which then shows "← Back to Resources"). In
+     it: the "Notes and whiteboard" written up after the lesson, and any file the tutor shared during it.
+  3. **From my tutors:** files tutors shared in Messages.
+  4. **Past papers:** papers added from the Past papers tab. They're kept on the device, so they open
+     without using data. **Browse Past papers**.
+  5. **Syllabi:** official syllabi saved from the Syllabi tab. **Browse Syllabi**.
+- **Cards:** clicking one opens it in the reader. Then **Practice / Exam** and **Make a quiz** (not on
+  syllabi), and **Read PDF** on saved documents, or **Save offline** / **✓ Saved offline** on lesson and
+  tutor files (v1 flips the flag; a service worker and the Cache API do the saving later).
+- **Lesson and tutor files open from their link**, so nothing is re-uploaded: Practice / Exam loads the
+  file and splits it into questions on the device, and Make a quiz goes to that tab with the file chosen
+  (unless a quiz is already being made: "You’re already working on a quiz. Save or close it…"). Make a
+  quiz also lists them, under "Lessons & tutors". In the reader, Practice and quizzes they're named with
+  their lesson: "Quadratics, part 1 · Notes and whiteboard".
 
-**Side column: AI study helper panel.**
-- Header: a navy icon tile with sparkles, "Study helper" and "Working on: 2023 Paper 1, Q5".
-- Chat bubbles: the student's on the right in `--primary`, the helper's on the left in `--divider-soft`.
-- A warning box in warning colours: "The helper can make mistakes. It explains steps rather than
-  giving answers, and you can flag anything for your tutor to check in your next lesson."
-- An **Ask a question** input and the buttons **Flag for my tutor** and **Ask the community**.
-- The AI is mocked with canned replies in v1.
+**Past papers** opens on the curriculum in the student's learning profile (BGCSE for Neo), expanded.
+
+**Study helper** (`StudyHelper`, in a side sheet):
+- Opens from the **Study helper** button (about anything), from **Ask the study helper** on a question
+  in Practice / Exam ("Working on: Quadratics, part 1 · Roots_check.pdf, Q1"), or from a lesson
+  summary's "Ask the study helper about this lesson" (`?helper=Quadratics, part 1`).
+- It greets with what it's working on and explains steps rather than giving answers. Then the warning
+  box ("The helper can make mistakes…"), **Ask a question**, **Flag for my tutor** and **Ask the
+  community**. v1 answers from a few canned replies.
+
+**Where the files come from** (`StudentFile`, `getStudentFiles` in `src/lib/data/resources.ts`):
+- **Lesson notes** (`source: "notes"`), written up after each lesson, belong to it.
+- **Files a tutor shares during a lesson** (the lesson chat, section 7.1) are `source: "shared"` and
+  belong to that lesson.
+- **Files shared in Messages** (section 7.10) are `source: "shared"` with no lesson.
+
+**Mock data:** notes for Neo's lessons on 8, 13, 15, 18, 20 and 22 Oct (all saved offline);
+Roots_check.pdf, shared during the 22 Oct lesson; and from Messages, Forces_warmup.pdf, the
+factorising practice set and the BGCSE Physics formula sheet (the last two saved offline). Their
+sample PDFs are in `public/samples` (`scripts/make-sample-documents.mjs`).
 
 ---
 
@@ -2042,7 +2086,8 @@ new lesson selected.
 - Date separators ("Today") are centred and muted.
 
 **Special message types:**
-- **File attachment:** a PDF tile, name and size. Shared files are also added to the student's Library.
+- **File attachment:** a PDF tile, name and size. Shared files are also added to the student's Resources
+  (My documents → From my tutors).
 - **Lesson offer** (tutor → parent or student): a card with a 2px `--primary` border, the eyebrow
   "LESSON OFFER", "Thu 23 Oct, 17:00–18:00 · BGCSE Maths" and "P150 · Masego can accept and pay by
   card in one tap".
@@ -2099,7 +2144,7 @@ back button. The context aside goes into a sheet opened from an ⓘ button.
 - **Main column cards:**
   1. **Personal details** (2-column grid): Full name, Email, School (`[School name]`), and Preferred
      lesson language (English / Setswana / Either).
-  2. **Learning profile.** Subtitle: "Used to match you with tutors and to filter past papers in your Library."
+  2. **Learning profile.** Subtitle: "Used to match you with tutors and to open Past papers on your curriculum."
      - Four selects: Level, School system, Curriculum, Year. The options cascade from `curricula.ts`,
        and Year depends on the curriculum: Form 1–3 for JCE, Form 4–5 for BGCSE/BSSE, Standard 1–7 for
        PSLE, and so on.
@@ -2120,7 +2165,8 @@ back button. The context aside goes into a sheet opened from an ⓘ button.
        settings in her profile."
   2. **Payment:** "Visa debit •••• 7310" and **Manage cards and payments**.
   3. **Thanodi Plus** (`--accent`): "Included through your parent’s plan…".
-- The learning profile drives the Find tutors defaults (section 7.4) and the Library's subject filter.
+- The learning profile drives the Find tutors defaults (section 7.4) and the curriculum Resources' Past
+  papers opens on (section 7.6).
 
 ---
 
@@ -2437,7 +2483,7 @@ view) on computers and tablets, and a phone layout (`WeekPhone`) under 640px. Le
 - **Side column:**
   - **Who can see a resource:**
     - **Private**: only you, for use in your lessons.
-    - **My students**: appears in your students’ Library.
+    - **My students**: appears in your students’ Resources.
     - **For sale**: other tutors can buy it for a price you set, minus Thanodi’s fee.
   - A copyright warning in warning colours: "Only upload material you made yourself or have
     permission to share. Past papers come from the syllabus documents tab, so don’t re-upload them."
@@ -2951,7 +2997,7 @@ components.
 
 | Role | Tabs |
 | --- | --- |
-| Student | My lessons, Find tutors, Library, Messages, More (Community, Payments, Profile) |
+| Student | My lessons, Find tutors, Resources, Messages, More (Community, Payments, Profile) |
 | Parent | Home, Calendar, Find tutors, Messages, More (Reports, Payments, Profile) |
 | Tutor | Today, Calendar, Students, Messages, More (Resources, Earnings, Profile & pricing) |
 
@@ -2999,7 +3045,7 @@ Many users are on paid mobile data. Treat bytes as the user's money.
 - One font family with 4 weights, loaded through `next/font` (self-hosted, no layout shift).
 - Show data estimates wherever video quality is chosen.
 - PWA: add `app/manifest.ts` (name "Thanodi", theme colour `#1D5FA8`, background `#F5F7FA`) so the app
-  can be installed on a home screen. Add the offline service worker for the Library later.
+  can be installed on a home screen. Add the offline service worker for Resources' saved files later.
 - Don't show autoplaying video anywhere outside the lesson room.
 
 ---
@@ -3048,9 +3094,10 @@ Work in this order and finish each milestone before starting the next.
 - **Accept when** sending a report changes "Report due" to "Report sent", and the student's summary
   and parent's reports show the new report (mock store in memory is fine).
 
-### M5: Messages, payments, community, library, profiles
+### M5: Messages, payments, community, resources, profiles
 - [ ] `MessagesLayout` for all three roles, with lesson offers, attachments and clickable links
-- [ ] Payments for student and parent; Library with study helper; Community, Question, Leaderboard
+- [ ] Payments for student and parent; Resources with lesson notes, tutor files and the study helper;
+      Community, Question, Leaderboard
 - [ ] Student and Parent profiles, with permission switches (locked ones disabled with hints)
 
 ### M6: Live lesson room
