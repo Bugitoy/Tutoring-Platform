@@ -1,7 +1,6 @@
 import { addGaboroneDays } from "./format";
 
 export type CatIndex = 1 | 2 | 3 | 4 | 5;
-export type ChipStyle = "subject" | "done" | "missed" | "pending";
 
 function utc(yyyyMmDd: string) {
   const [year, month, day] = yyyyMmDd.split("-").map(Number);
@@ -44,16 +43,6 @@ export function monthGrid(yyyyMm: string): string[][] {
     weeks.push(Array.from({ length: 7 }, (_, index) => addGaboroneDays(day, index)));
   }
   return weeks;
-}
-
-export function gridRange(yyyyMm: string): { from: string; to: string } {
-  const weeks = monthGrid(yyyyMm);
-  return { from: weeks[0][0], to: weeks[weeks.length - 1][6] };
-}
-
-/** When moving to another month, land on today if it is in that month, otherwise on the 1st. */
-export function landingDate(yyyyMm: string, todayYmd: string): string {
-  return monthOf(todayYmd) === yyyyMm ? todayYmd : `${yyyyMm}-01`;
 }
 
 const SUBJECT_CATS: Record<string, CatIndex> = { mathematics: 1, physics: 2 };

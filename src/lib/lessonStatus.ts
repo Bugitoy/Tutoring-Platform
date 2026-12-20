@@ -1,5 +1,4 @@
 import type { StatusTone } from "@/components/shared/StatusPill";
-import type { ChipStyle } from "./calendar";
 import { getCurriculum } from "./curricula";
 import { formatCountdown } from "./format";
 import { subjectName } from "./matching";
@@ -15,7 +14,6 @@ export type LessonStatusView = {
   key: StatusKey;
   label: string;
   tone: StatusTone;
-  chip: ChipStyle;
   action?: LessonAction;
 };
 
@@ -61,16 +59,6 @@ export function lessonStatusKey(lesson: Lesson, now: string): StatusKey {
   }
 }
 
-const CHIP: Record<StatusKey, ChipStyle> = {
-  awaiting_payment: "pending",
-  booked: "subject",
-  soon: "subject",
-  live: "subject",
-  done: "done",
-  missed: "missed",
-  cancelled: "missed",
-};
-
 function countdownLabel(lesson: Lesson, now: string) {
   return new Date(lesson.start).getTime() > new Date(now).getTime()
     ? formatCountdown(lesson.start, now).pill
@@ -97,7 +85,7 @@ export function rebookHref(lesson: Lesson): string {
   return `/student/tutors?${params.toString()}`;
 }
 
-function studentView(lesson: Lesson, key: StatusKey, ctx: StatusContext): Omit<LessonStatusView, "key" | "chip"> {
+function studentView(lesson: Lesson, key: StatusKey, ctx: StatusContext): Omit<LessonStatusView, "key"> {
   switch (key) {
     case "awaiting_payment":
       return {
@@ -120,7 +108,7 @@ function studentView(lesson: Lesson, key: StatusKey, ctx: StatusContext): Omit<L
   }
 }
 
-function parentView(lesson: Lesson, key: StatusKey, ctx: StatusContext): Omit<LessonStatusView, "key" | "chip"> {
+function parentView(lesson: Lesson, key: StatusKey, ctx: StatusContext): Omit<LessonStatusView, "key"> {
   const message = { label: "Message tutor", href: "/parent/messages" };
   switch (key) {
     case "awaiting_payment":
@@ -155,7 +143,7 @@ function parentView(lesson: Lesson, key: StatusKey, ctx: StatusContext): Omit<Le
   }
 }
 
-function tutorView(lesson: Lesson, key: StatusKey, ctx: StatusContext): Omit<LessonStatusView, "key" | "chip"> {
+function tutorView(lesson: Lesson, key: StatusKey, ctx: StatusContext): Omit<LessonStatusView, "key"> {
   switch (key) {
     case "awaiting_payment":
       return { label: "Waiting for payment", tone: "warning" };
@@ -176,12 +164,12 @@ function tutorView(lesson: Lesson, key: StatusKey, ctx: StatusContext): Omit<Les
   }
 }
 
-/** One mapping from lesson status to pill, chip and action for every screen (section 8.2). */
+/** One mapping from lesson status to pill and action for every screen (section 8.2). */
 export function lessonStatusView(lesson: Lesson, viewer: Viewer, ctx: StatusContext): LessonStatusView {
   const key = lessonStatusKey(lesson, ctx.now);
   const view =
     viewer === "student" ? studentView(lesson, key, ctx) : viewer === "parent" ? parentView(lesson, key, ctx) : tutorView(lesson, key, ctx);
-  return { key, chip: CHIP[key], ...view };
+  return { key, ...view };
 }
 
 /** "you paid", "Neo paid", "refunded" or "Neo asked you to pay" (Parent · Calendar). */
