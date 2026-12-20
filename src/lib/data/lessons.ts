@@ -173,6 +173,34 @@ export async function getMainTutorId(studentId: string): Promise<string | undefi
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
+export type StudentTutor = {
+  tutorId: string;
+  /** Each subject this tutor teaches the student, in the order first taught. */
+  subjects: { curriculumId: string; subjectId: string }[];
+};
+
+/**
+ * Every tutor teaching the student, most lessons first. Lessons still waiting for
+ * the parent's payment don't count: the parent hasn't agreed to that tutor yet.
+ */
+export async function getTutorsForStudent(studentId: string): Promise<StudentTutor[]> {
+  const byTutor = new Map<string, { count: number; subjects: StudentTutor["subjects"] }>();
+  for (const lesson of [...LESSONS].sort(byStart)) {
+    if (lesson.studentId !== studentId) continue;
+    if (lesson.status === "cancelled" || lesson.status === "awaiting_payment") continue;
+    const entry = byTutor.get(lesson.tutorId) ?? { count: 0, subjects: [] };
+    entry.count += 1;
+    const known = entry.subjects.some(
+      (subject) => subject.curriculumId === lesson.curriculumId && subject.subjectId === lesson.subjectId,
+    );
+    if (!known) entry.subjects.push({ curriculumId: lesson.curriculumId, subjectId: lesson.subjectId });
+    byTutor.set(lesson.tutorId, entry);
+  }
+  return [...byTutor.entries()]
+    .sort((a, b) => b[1].count - a[1].count)
+    .map(([tutorId, entry]) => ({ tutorId, subjects: entry.subjects }));
+}
+
 export type ParentMonthSummary = {
   children: { studentId: string; attended: number; held: number }[];
   stillToCome: number;
