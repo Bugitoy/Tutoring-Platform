@@ -2166,34 +2166,85 @@ back button. The context aside goes into a sheet opened from an ⓘ button.
 
 ![Parent · Calendar](./design/screens/parent-calendar.png)
 
-The same `MonthCalendar` as section 7.2, with **children as the colour key** instead of subjects.
+One week at a time, as a list: a timeline (`ParentTimeline`) on computers and tablets, and a
+phone layout (`ParentWeekPhone`) under 640px. Lessons appear in order at their real times, so a
+15:35 or 16:05 start needs no special handling, and overlapping lessons simply follow each other.
 
-- **Header:** the title, "Every lesson your children have had and have coming up. Tap a day for
-  details." and a filter segmented control **Both children | Neo | Lesego**.
-- **Legend:** Neo (`--cat-1`), Lesego (`--cat-3`), Done, Missed or cancelled, Needs your payment.
-- **Chip text:** "16:00 Lesego".
-- **Day panel, one row per lesson:**
-  - "17:00 · Neo · Quadratics, part 2".
-  - "Maths with Ms. Kagiso Molefe · you paid". The payer is one of "you paid", "Neo paid", "refunded"
-    or "Neo asked you to pay".
-  - A status pill and one action:
+- **Header:** the title, "Every lesson your children have had and have coming up, in Botswana time
+  (CAT)." and a filter segmented control **Both children | Neo | Lesego** that writes `?child=`. On
+  phones the filter is full width.
+- **Week:** `?week=` (any date; the page shows its Monday-to-Sunday week). `?date=` (from Home's
+  Coming up, and after paying for a request) opens that day's week; links add `#day-<date>` so the
+  page scrolls to the day.
 
-    | Status | Pill | Action |
-    | --- | --- | --- |
-    | Attended | success | **Read report** |
-    | Missed | danger | **Message tutor** |
-    | Cancelled · refunded | neutral | **Payments** |
-    | Booked | info | **Message tutor** |
-    | Needs your payment | warning | **Review and pay** |
+#### Computers and tablets (640px and up)
 
-- **Side column:**
-  - **October so far:** Neo lessons attended **8 of 9**; Lesego **3 of 3**; still to come this month
-    **5 lessons**; waiting for your payment **1 · P90**.
-  - A checkbox card: "Remind me an hour before each lesson, and tell me if a lesson is missed".
+- **Week bar:** **‹**, **This week**, **›** and the week title "Week of 19–25 October".
+- **Up next card** (this week only): the next booked or live lesson for the children shown, even if
+  it falls in a later week. "UP NEXT · STARTS IN 57 MIN" (today), "UP NEXT · TOMORROW AT 16:00" or
+  "UP NEXT · SATURDAY 24 OCTOBER AT 16:00"; "HAPPENING NOW" once it has started. Then "Lesego ·
+  Times tables check-in" (the name in the child's colour), "16:05–16:35 · Maths with Gofaone Nkwe ·
+  30 min" and **Message tutor**. Lessons waiting for payment are never Up next.
+- **Timeline** (`buildParentTimeline` in `src/lib/parentWeek.ts`): every day Monday to Sunday down
+  a line, the day ("THU 22", today in the primary colour) on the left. A day with no lessons shows
+  "No lessons". Today also gets a red **"Now · 15:08"** line, just before its first lesson still to
+  start (only when today has lessons). Each lesson row:
+  - "16:05–16:35" and its status pill (struck through when cancelled).
+  - "Lesego · Times tables check-in"; with one child chosen, just the title.
+  - "Maths with Gofaone Nkwe · 30 min · you paid". The payer is one of "you paid", "Neo paid",
+    "refunded" or "Neo asked you to pay".
+  - On the right, its actions: the status action and **Message tutor**, which opens the parent's
+    thread with that tutor.
+
+    | Status | Dot on the line | Pill | Actions |
+    | --- | --- | --- | --- |
+    | Attended | Grey with a ✓; time and title muted | success | **Read report**, **Message tutor** |
+    | Missed | Red ✕ | danger | **Message tutor** |
+    | Cancelled · refunded | Red ✕ | neutral | **Payments**, **Message tutor** |
+    | Booked | Ring in the child's colour | info | **Message tutor** |
+    | Booked, Up next | The ring with a halo | info | **Message tutor** |
+    | Live now | Solid child colour, pulsing | live | **Message tutor** |
+    | Needs your payment | Dashed `--pending-dashed` ring | warning | **Review and pay** (primary), **Message tutor** |
+
+- **Side panel** (beside the timeline from 1024px, under it below that):
+  - "THIS WEEK" ("THAT WEEK" for other weeks), "8 lessons" and "3 done · 5 to come" (also
+    "1 missed"; parts that are 0 are left out). Lessons waiting for payment and cancelled lessons
+    don't count (`weekProgress`).
+  - Each child shown: their initial in their colour, "Neo" and "5 lessons · Maths, Physics" (or
+    "No lessons this week").
+  - "Nothing waiting for your payment", or "1 lesson waiting for your payment" in the warning
+    colour, linking to Parent · Payments.
+  - A key: Done, Coming up (ringed in the child's colour), Needs your payment, Missed or cancelled,
+    The time right now.
+
+#### Phones (under 640px)
+
+- **Week bar:** **‹** and **›** (44px) either side of the week title, with "8 lessons this week"
+  (plus "· 1 waiting for your payment" in the warning colour) under it, and "Back to this week" on
+  other weeks.
+- **Day strip:** seven day boxes, each with a dot per lesson (up to three) in the child's colour,
+  amber for a lesson waiting for payment and red for one missed or cancelled. Today is filled with
+  the primary colour. A day with lessons is a button that scrolls to it; a day without is greyed
+  out and does nothing.
+- **List:** only days with lessons, each under "TODAY · THURSDAY 22 OCTOBER" or "SATURDAY 24
+  OCTOBER". This week starts at today: earlier days wait behind "2 earlier lessons this week" (and
+  open by themselves when `?date=` or a day box points at one). Other weeks show every day.
+  - An attended lesson is one line: ✓ "15:00 Neo · Quadratics, part 1" and **Read report**.
+  - Every other lesson is a card: time and pill, title, the payer line, then its actions. The Up next
+    lesson's card has a primary outline and "UP NEXT · STARTS IN 57 MIN" on top; a card waiting for
+    payment has a dashed amber outline. When Up next is in a later week, its card shows above the
+    list instead.
+  - The red "Now · 15:08" line sits in today's list as on computers.
+  - "No lessons this week." or, when only earlier lessons are left, "No more lessons this week."
+
+- There is no reminders checkbox (those settings live on Parent · Profile → Notifications) and no
+  "October so far" card (Home shows the month's attendance).
 - **Mock data must agree with the other screens:**
   - Neo's missed lesson on 15 Oct.
   - Lesego's cancelled lesson on 16 Oct, which also appears as a refund on Parent · Payments.
   - Neo's 11 Oct Physics lesson was paid by Neo.
+  - Lesego's two off-the-hour lessons: Thu 22 Oct 16:05 (30 min, just after Neo's 15:00) and Sat
+    24 Oct 16:30 (45 min, overlapping Neo's 16:00), so the week shows odd times and an overlap.
 
 ---
 
