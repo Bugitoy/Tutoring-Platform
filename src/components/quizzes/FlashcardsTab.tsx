@@ -468,7 +468,12 @@ export function FlashcardsTab({
           {activeDeckCards.length === 0 ? (
             <EmptyState
               title="No flashcards in this deck yet"
-              description="Click Add card below to create your first question & answer card, or pull questions from your Question bank."
+              description={
+                // "Add from question bank" only shows once the bank has questions, so only mention it then.
+                bankQuestions.length > 0
+                  ? "Click Add card below to create your first question & answer card, or pull questions from your Question bank."
+                  : "Click Add card below to create your first question & answer card. Questions you add to your Question bank can be turned into cards too."
+              }
             />
           ) : (
             <ol className="flex flex-col gap-3" aria-label={`${activeDeck.title} flashcards`}>
