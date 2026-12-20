@@ -54,7 +54,7 @@ export function PageHeader({
           <h1 className="text-[28px] leading-tight font-bold text-foreground">{title}</h1>
           {subtitle ? <p className="mt-1 text-[15px] text-muted-foreground">{subtitle}</p> : null}
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="flex flex-wrap items-center gap-2 max-sm:w-full">{actions}</div> : null}
       </div>
     </header>
   );
