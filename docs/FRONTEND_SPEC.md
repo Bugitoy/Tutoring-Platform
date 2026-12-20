@@ -2119,23 +2119,26 @@ back button. The context aside goes into a sheet opened from an ⓘ button.
 
 ![Parent · Home](./design/screens/parent-home.png)
 
-- **Header:** eyebrow-ish "Term 3 · week 7", the title "Neo’s progress", and on the right a child
+- **Header:** eyebrow-ish "Term 3 · week 7" (the week is counted from the term's start date), the title "Neo’s progress", and on the right a child
   switcher segmented control **Neo · Form 4 | Lesego · Std 6** that writes `?child=`.
 - **Payment request banner** (`PaymentRequestBanner`, 2px `--highlight-border`). Show it only when
   requests exist; if there are several, stack them.
   - Eyebrow "PAYMENT REQUEST FROM NEO".
   - "Physics with Thato Sebego · Sat 1 Nov, 10:00 · P90".
-  - "Neo booked this lesson himself. The time is held for 12 hours."
+  - "Neo booked this lesson. The time is held for 12 hours." (No pronoun: the banner is the same for
+    every child.)
   - **Review and pay** (opens checkout pre-filled) and **Decline**, which opens a confirm dialog
     with an optional message to Neo.
-- **Stat cards** (3 columns):
+- **Stat cards** (2 columns), both for the current month. Every number is counted from the child's
+  lessons and the tutors' reports (`countMonth` in `src/lib/childSummary.ts`), never stored, so they
+  match the Calendar's "October so far". Money stays on Payments.
 
   | Card | Value | Extra |
   | --- | --- | --- |
-  | Lessons attended this term | **11 of 12** | Progress bar |
-  | Homework completed | **8 of 10** | Progress bar |
-  | Next lesson | **Today, 17:00** | "Maths with Ms. Molefe · video" and an **Open calendar** link |
+  | Lessons attended this month | **8 of 9** (attended of held; a report marked absent counts as missed) | "4 more still to come"; progress bar |
+  | Homework handed in this month | **2 of 2** (homework handed in or past its due date) | "1 more not due yet" when some isn't due; progress bar |
 
+  Early in a month with nothing held yet, the cards read "None yet" and "None due yet".
 - **Main: Latest tutor reports** (with an **All reports** link). The newest report is a full card:
   - The tutor's avatar and name, "Maths · today, 15:00 · 60 min" and an attendance pill.
   - The quoted comment.
@@ -2143,11 +2146,19 @@ back button. The context aside goes into a sheet opened from an ⓘ button.
   - Buttons **Message tutor** and **Rate this lesson**.
 
   Older reports are compact rows with **Read report**.
-- **Side column:**
-  - **Who is teaching Neo:** a tutor card with ticks "ID and teaching qualification checked",
-    "Teaches BGCSE and IGCSE Maths", "Lessons happen only in the app".
-  - **Topics this term:** rows with the topic name, a label (Confident / Improving / Started / Not yet)
-    and a progress bar at 90/65/35/5%.
+- **Side column, first: Neo's tutors.** One card listing every tutor teaching the child, most lessons first
+  (`getTutorsForStudent`; lessons still waiting for payment don't count). Each row: avatar, full
+  name, the subjects they teach the child ("Maths", "Maths and Physics"), one check line ("ID and
+  qualification checked" or "ID checked", nothing while checks are open) and a **Message** button
+  that opens the parent's thread with that tutor. A muted footer reads "Lessons happen only in the
+  app." With no tutors, an empty state links to **Find tutors**.
+  - There is no "Topics this term" card: nothing in the app records topic progress, so it could
+    only show made-up numbers.
+- **Side column, second: Coming up** (with an **Open calendar** link). The next 4 lessons that
+  haven't ended, booked or waiting for payment. Each row: "Today, 17:00" / "Sat 24 Oct, 16:00",
+  then "Maths · Ms. Molefe · 60 min"; a **Live now** or **Waiting for payment** pill when it
+  applies. A row opens the calendar on that day. With nothing booked, an empty state links to
+  **Find tutors**.
 
 ---
 
