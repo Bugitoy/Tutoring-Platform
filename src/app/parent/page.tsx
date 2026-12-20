@@ -8,14 +8,13 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { StatCard } from "@/components/shared/StatCard";
 import { UrlSegmentedControl } from "@/components/shared/UrlSegmentedControl";
 import { PageHeader } from "@/components/shell/PageHeader";
-import { Progress } from "@/components/ui/progress";
 import { buttonVariants } from "@/components/ui/button";
 import { childKey, childLabel, pickChild } from "@/lib/children";
 import { nowIso } from "@/lib/clock";
 import { getCurriculum } from "@/lib/curricula";
 import { getLesson, getMainTutorId, getNextLesson, getPendingPaymentRequests } from "@/lib/data/lessons";
 import { getChildrenForParent, getDemoSession, getStudent } from "@/lib/data/profiles";
-import { getReportsForParent, getTermProgress, getTopics } from "@/lib/data/reports";
+import { getReportsForParent, getTermProgress } from "@/lib/data/reports";
 import { listTutors } from "@/lib/data/tutors";
 import { formatBookingWhen, formatLessonWhen, formatMoney, gaboroneDate, tutorShortName } from "@/lib/format";
 import { subjectShort } from "@/lib/lessonStatus";
@@ -58,11 +57,10 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  const [tutors, requests, progress, topics, reports, next, mainTutorId] = await Promise.all([
+  const [tutors, requests, progress, reports, next, mainTutorId] = await Promise.all([
     listTutors(),
     getPendingPaymentRequests(parent.id),
     getTermProgress(child.id),
-    getTopics(child.id),
     getReportsForParent(parent.id, child.id),
     getNextLesson(child.id, now),
     getMainTutorId(child.id),
@@ -227,29 +225,6 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
                       ))}
                   </ul>
                 </div>
-              </section>
-            ) : null}
-
-            {topics.length > 0 ? (
-              <section className="flex flex-col gap-3" aria-labelledby="topics">
-                <h2 id="topics" className="text-[17px] font-bold text-foreground">
-                  Topics this term
-                </h2>
-                <ul className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
-                  {topics.map((topic) => (
-                    <li key={topic.topic}>
-                      <div className="flex justify-between gap-3 text-[13px]">
-                        <span className="text-foreground">{topic.topic}</span>
-                        <span className="text-muted-foreground">{topic.label}</span>
-                      </div>
-                      <Progress
-                        value={topic.percent}
-                        aria-label={`${topic.topic}: ${topic.label}`}
-                        className="mt-1.5 gap-0 [&_[data-slot=progress-track]]:h-2 [&_[data-slot=progress-track]]:bg-border"
-                      />
-                    </li>
-                  ))}
-                </ul>
               </section>
             ) : null}
           </div>

@@ -1,5 +1,5 @@
 import { LESSONS } from "@/lib/mock/lessons";
-import { REPORT_DRAFTS, REPORTS, TERM_PROGRESS, TOPICS, WHITEBOARD_PAGES } from "@/lib/mock/reports";
+import { REPORT_DRAFTS, REPORTS, TERM_PROGRESS, WHITEBOARD_PAGES } from "@/lib/mock/reports";
 import { getStudentById } from "@/lib/mock/users";
 import { reportOpen } from "@/lib/room";
 import type {
@@ -8,7 +8,6 @@ import type {
   ReportDraft,
   ReportInput,
   TermProgress,
-  TopicProgress,
   WhiteboardPage,
 } from "@/lib/types";
 
@@ -58,10 +57,6 @@ export async function getWhiteboardPages(lessonId: string): Promise<WhiteboardPa
 
 export async function getTermProgress(studentId: string): Promise<TermProgress | undefined> {
   return TERM_PROGRESS[studentId];
-}
-
-export async function getTopics(studentId: string): Promise<TopicProgress[]> {
-  return TOPICS[studentId] ?? [];
 }
 
 /** Checks the after-class form and turns it into a report. Throws a message the tutor can act on. */
