@@ -6,12 +6,13 @@ import { ReportCard } from "@/components/reports/ReportCard";
 import { Avatar } from "@/components/shared/Avatar";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { StatCard } from "@/components/shared/StatCard";
+import { StatusPill } from "@/components/shared/StatusPill";
 import { UrlSegmentedControl } from "@/components/shared/UrlSegmentedControl";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { buttonVariants } from "@/components/ui/button";
 import { childKey, childLabel, pickChild } from "@/lib/children";
 import { nowIso } from "@/lib/clock";
-import { getLesson, getNextLesson, getPendingPaymentRequests, getTutorsForStudent } from "@/lib/data/lessons";
+import { getComingUp, getLesson, getPendingPaymentRequests, getTutorsForStudent } from "@/lib/data/lessons";
 import { getThreads } from "@/lib/data/messages";
 import { getChildrenForParent, getDemoSession, getStudent } from "@/lib/data/profiles";
 import { getReportsForParent, getTermProgress } from "@/lib/data/reports";
@@ -50,12 +51,12 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  const [tutors, requests, progress, reports, next, teaching, threads] = await Promise.all([
+  const [tutors, requests, progress, reports, comingUp, teaching, threads] = await Promise.all([
     listTutors(),
     getPendingPaymentRequests(parent.id),
     getTermProgress(child.id, now),
     getReportsForParent(parent.id, child.id),
-    getNextLesson(child.id, now),
+    getComingUp(child.id, now, 4),
     getTutorsForStudent(child.id),
     getThreads(parent.id),
   ]);
@@ -92,7 +93,7 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
       },
     ];
   });
-  const nextTutor = next ? tutorOf(next.tutorId) : undefined;
+  const calendarHref = (date?: string) => `/parent/calendar?child=${key}${date ? `&date=${date}` : ""}`;
 
   return (
     <>
@@ -125,7 +126,7 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
           ) : null,
         )}
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2">
           <StatCard
             label="Lessons attended this term"
             value={progress && progress.held > 0 ? `${progress.attended} of ${progress.held}` : "None yet"}
@@ -137,26 +138,6 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
             subline={progress && progress.homeworkNotDue > 0 ? `${progress.homeworkNotDue} more not due yet` : undefined}
             progress={
               progress && progress.homeworkSet > 0 ? Math.round((progress.homeworkDone / progress.homeworkSet) * 100) : undefined
-            }
-          />
-          <StatCard
-            label="Next lesson"
-            value={next ? formatLessonWhen(next.start, now) : "None booked"}
-            subline={
-              <>
-                {next ? (
-                  <p>
-                    {subjectShort(next.curriculumId, next.subjectId)} with{" "}
-                    {nextTutor ? tutorShortName(nextTutor.fullName) : "the tutor"} · video
-                  </p>
-                ) : null}
-                <Link
-                  href={`/parent/calendar?child=${key}${next ? `&date=${gaboroneDate(next.start)}` : ""}`}
-                  className="mt-1 inline-flex font-semibold text-primary underline underline-offset-2"
-                >
-                  Open calendar
-                </Link>
-              </>
             }
           />
         </div>
@@ -199,52 +180,103 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
             )}
           </section>
 
-          <section className="flex flex-col gap-3" aria-labelledby="child-tutors">
-            <h2 id="child-tutors" className="text-[17px] font-bold text-foreground">
-              {child.firstName}’s tutors
-            </h2>
-            {childTutors.length > 0 ? (
-              <div className="rounded-xl border border-border bg-card">
-                <ul className="divide-y divide-border">
-                  {childTutors.map(({ tutor, subjects, checks, messageHref }) => (
-                    <li key={tutor.id} className="flex items-center gap-3 p-4">
-                      <Avatar initials={tutor.initials} size={36} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[15px] font-bold text-foreground">{tutor.fullName}</p>
-                        <p className="text-xs text-muted-foreground">{subjects}</p>
-                        {checks ? (
-                          <p className="mt-1 flex items-center gap-1.5 text-xs text-foreground">
-                            <Check aria-hidden="true" className="size-3.5 shrink-0 text-status-success-fg" />
-                            {checks}
-                          </p>
-                        ) : null}
-                      </div>
-                      <Link
-                        href={messageHref}
-                        aria-label={`Message ${tutor.fullName}`}
-                        className={buttonVariants({ variant: "outline", size: "sm" })}
-                      >
-                        Message
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-                  Lessons happen only in the app.
-                </p>
+          <div className="flex flex-col gap-6">
+            <section className="flex flex-col gap-3" aria-labelledby="child-tutors">
+              <h2 id="child-tutors" className="text-[17px] font-bold text-foreground">
+                {child.firstName}’s tutors
+              </h2>
+              {childTutors.length > 0 ? (
+                <div className="rounded-xl border border-border bg-card">
+                  <ul className="divide-y divide-border">
+                    {childTutors.map(({ tutor, subjects, checks, messageHref }) => (
+                      <li key={tutor.id} className="flex items-center gap-3 p-4">
+                        <Avatar initials={tutor.initials} size={36} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[15px] font-bold text-foreground">{tutor.fullName}</p>
+                          <p className="text-xs text-muted-foreground">{subjects}</p>
+                          {checks ? (
+                            <p className="mt-1 flex items-center gap-1.5 text-xs text-foreground">
+                              <Check aria-hidden="true" className="size-3.5 shrink-0 text-status-success-fg" />
+                              {checks}
+                            </p>
+                          ) : null}
+                        </div>
+                        <Link
+                          href={messageHref}
+                          aria-label={`Message ${tutor.fullName}`}
+                          className={buttonVariants({ variant: "outline", size: "sm" })}
+                        >
+                          Message
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
+                    Lessons happen only in the app.
+                  </p>
+                </div>
+              ) : (
+                <EmptyState
+                  title="No tutors yet"
+                  description={`Find a tutor for ${child.firstName} and book a first lesson.`}
+                  action={
+                    <Link href="/parent/tutors" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                      Find tutors
+                    </Link>
+                  }
+                />
+              )}
+            </section>
+
+            <section className="flex flex-col gap-3" aria-labelledby="coming-up">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="coming-up" className="text-[17px] font-bold text-foreground">
+                  Coming up
+                </h2>
+                <Link href={calendarHref()} className="text-[13px] font-semibold text-primary underline underline-offset-2">
+                  Open calendar
+                </Link>
               </div>
-            ) : (
-              <EmptyState
-                title="No tutors yet"
-                description={`Find a tutor for ${child.firstName} and book a first lesson.`}
-                action={
-                  <Link href="/parent/tutors" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                    Find tutors
-                  </Link>
-                }
-              />
-            )}
-          </section>
+              {comingUp.length > 0 ? (
+                <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+                  {comingUp.map((lesson) => {
+                    const tutor = tutorOf(lesson.tutorId);
+                    return (
+                      <li key={lesson.id}>
+                        <Link
+                          href={calendarHref(gaboroneDate(lesson.start))}
+                          className="flex items-center justify-between gap-3 px-4 py-3 transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-surface-subtle"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-foreground">{formatLessonWhen(lesson.start, now)}</p>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {subjectShort(lesson.curriculumId, lesson.subjectId)} ·{" "}
+                              {tutor ? tutorShortName(tutor.fullName) : "Tutor"} · {lesson.durationMin} min
+                            </p>
+                          </div>
+                          {lesson.status === "live" ? (
+                            <StatusPill tone="live">Live now</StatusPill>
+                          ) : lesson.status === "awaiting_payment" ? (
+                            <StatusPill tone="warning">Waiting for payment</StatusPill>
+                          ) : null}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <EmptyState
+                  title="Nothing booked"
+                  description={`${child.firstName} has no lessons coming up.`}
+                  action={
+                    <Link href="/parent/tutors" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                      Find tutors
+                    </Link>
+                  }
+                />
+              )}
+            </section>
+          </div>
         </div>
       </div>
     </>

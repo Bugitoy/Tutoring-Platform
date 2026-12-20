@@ -173,6 +173,19 @@ export async function getMainTutorId(studentId: string): Promise<string | undefi
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
+/** Lessons that haven't ended yet, paid or waiting for the parent to pay, soonest first. */
+export async function getComingUp(studentId: string, now: string, limit: number): Promise<Lesson[]> {
+  const nowMs = new Date(now).getTime();
+  return LESSONS.filter(
+    (lesson) =>
+      lesson.studentId === studentId &&
+      (lesson.status === "booked" || lesson.status === "live" || lesson.status === "awaiting_payment") &&
+      endMs(lesson) > nowMs,
+  )
+    .sort(byStart)
+    .slice(0, limit);
+}
+
 export type StudentTutor = {
   tutorId: string;
   /** Each subject this tutor teaches the student, in the order first taught. */
