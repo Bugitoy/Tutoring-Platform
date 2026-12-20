@@ -3,7 +3,7 @@ import { lessonStatusKey } from "./lessonStatus";
 import { weekDays } from "./tutorWeek";
 import type { Lesson } from "./types";
 
-/** One row of a day on Parent · Calendar's timeline: a lesson, or the line marking the time now. */
+/** One row of a day on a week timeline: a lesson, or the line marking the time now. */
 export type TimelineItem = { kind: "lesson"; lesson: Lesson } | { kind: "now" };
 
 export type TimelineDay = {
@@ -18,7 +18,7 @@ const startMs = (lesson: Lesson) => new Date(lesson.start).getTime();
  * The week as a list, Monday to Sunday, each day's lessons earliest first. When today has lessons
  * it also gets a "now" line, just before its first lesson still to start.
  */
-export function buildParentTimeline(weekStart: string, lessons: Lesson[], now: string): TimelineDay[] {
+export function buildWeekTimeline(weekStart: string, lessons: Lesson[], now: string): TimelineDay[] {
   const today = gaboroneDate(now);
   const nowMs = new Date(now).getTime();
   return weekDays(weekStart).map((date) => {
@@ -32,7 +32,7 @@ export function buildParentTimeline(weekStart: string, lessons: Lesson[], now: s
   });
 }
 
-export type WeekProgress = {
+export type LessonProgress = {
   /** Lessons paid for: done, missed and still to come. */
   lessons: number;
   done: number;
@@ -42,9 +42,9 @@ export type WeekProgress = {
   waiting: number;
 };
 
-/** "8 lessons · 3 done · 5 to come". Cancelled lessons don't count. */
-export function weekProgress(lessons: Lesson[], now: string): WeekProgress {
-  const counts: WeekProgress = { lessons: 0, done: 0, missed: 0, toCome: 0, waiting: 0 };
+/** "8 lessons · 3 done · 5 to come", for a week or a month. Cancelled lessons don't count. */
+export function lessonProgress(lessons: Lesson[], now: string): LessonProgress {
+  const counts: LessonProgress = { lessons: 0, done: 0, missed: 0, toCome: 0, waiting: 0 };
   for (const lesson of lessons) {
     const key = lessonStatusKey(lesson, now);
     if (key === "cancelled") continue;

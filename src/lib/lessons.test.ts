@@ -6,7 +6,7 @@ import { gaboroneDate } from "./format";
 import { lessonStatusView, parentPayerNote } from "./lessonStatus";
 import { IDS, MOCK_NOW_ISO } from "./mock/ids";
 import { LESSONS } from "./mock/lessons";
-import { buildParentTimeline, weekProgress } from "./parentWeek";
+import { buildWeekTimeline, lessonProgress } from "./weekTimeline";
 
 const now = MOCK_NOW_ISO;
 const lesson = (id: string) => {
@@ -104,14 +104,14 @@ describe("Parent · Calendar week data (section 7.14)", () => {
   });
 
   it("counts the week’s lessons by how they went, and payment requests apart", async () => {
-    const counts = async (week: string) => weekProgress(await getParentWeek(IDS.masego, week), now);
+    const counts = async (week: string) => lessonProgress(await getParentWeek(IDS.masego, week), now);
     assert.deepEqual(await counts("2026-10-12"), { lessons: 4, done: 3, missed: 1, toCome: 0, waiting: 0 });
     assert.deepEqual(await counts("2026-10-19"), { lessons: 8, done: 3, missed: 0, toCome: 5, waiting: 0 });
     assert.deepEqual(await counts("2026-10-26"), { lessons: 2, done: 0, missed: 0, toCome: 2, waiting: 1 });
   });
 
   it("lists every day of the week, with today’s now line before its next lesson", async () => {
-    const days = buildParentTimeline("2026-10-19", await getParentWeek(IDS.masego, "2026-10-19"), now);
+    const days = buildWeekTimeline("2026-10-19", await getParentWeek(IDS.masego, "2026-10-19"), now);
     const rows = days.map((day) => day.items.map((item) => (item.kind === "now" ? "now" : item.lesson.id)));
     assert.deepEqual(rows, [
       [],
@@ -125,7 +125,7 @@ describe("Parent · Calendar week data (section 7.14)", () => {
   });
 
   it("leaves the now line out of other weeks", async () => {
-    const days = buildParentTimeline("2026-10-26", await getParentWeek(IDS.masego, "2026-10-26"), now);
+    const days = buildWeekTimeline("2026-10-26", await getParentWeek(IDS.masego, "2026-10-26"), now);
     assert.ok(days.every((day) => day.items.every((item) => item.kind === "lesson")));
   });
 

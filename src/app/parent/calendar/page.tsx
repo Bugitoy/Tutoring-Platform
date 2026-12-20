@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
-  ParentTimeline,
+  WeekTimeline,
   TimelineKey,
   UpNextCard,
   WeekGlance,
@@ -12,8 +12,8 @@ import {
   type TimelineMark,
   type TimelineRowView,
   type UpNextView,
-} from "@/components/calendar/ParentTimeline";
-import { ParentWeekPhone } from "@/components/calendar/ParentWeekPhone";
+} from "@/components/calendar/WeekTimeline";
+import { WeekPhone } from "@/components/calendar/WeekPhone";
 import { UrlSegmentedControl } from "@/components/shared/UrlSegmentedControl";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { buttonVariants } from "@/components/ui/button";
@@ -35,7 +35,7 @@ import {
   relativeDayWord,
 } from "@/lib/format";
 import { lessonStatusKey, lessonStatusView, parentPayerNote, subjectShort } from "@/lib/lessonStatus";
-import { buildParentTimeline, weekProgress } from "@/lib/parentWeek";
+import { buildWeekTimeline, lessonProgress } from "@/lib/weekTimeline";
 import { formatWeekTitle, weekStartOf } from "@/lib/tutorWeek";
 import type { Lesson, Student } from "@/lib/types";
 
@@ -135,7 +135,7 @@ async function ParentCalendar({ searchParams }: { searchParams: SearchParams }) 
     ];
   }
 
-  const days: TimelineDayView[] = buildParentTimeline(weekStart, lessons, now).map((day) => ({
+  const days: TimelineDayView[] = buildWeekTimeline(weekStart, lessons, now).map((day) => ({
     date: day.date,
     isToday: day.date === today,
     rows: day.items.flatMap((item): TimelineRowView[] =>
@@ -158,7 +158,7 @@ async function ParentCalendar({ searchParams }: { searchParams: SearchParams }) 
     };
   }
 
-  const progress = weekProgress(lessons, now);
+  const progress = lessonProgress(lessons, now);
   const breakdown = [
     progress.done > 0 ? `${progress.done} done` : "",
     progress.missed > 0 ? `${progress.missed} missed` : "",
@@ -235,7 +235,7 @@ async function ParentCalendar({ searchParams }: { searchParams: SearchParams }) 
         </h2>
       </div>
 
-      <ParentWeekPhone
+      <WeekPhone
         className="sm:hidden"
         days={days}
         today={today}
@@ -253,17 +253,25 @@ async function ParentCalendar({ searchParams }: { searchParams: SearchParams }) 
       <div className="hidden items-start gap-6 sm:grid lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="flex min-w-0 flex-col gap-4">
           {upNextView ? <UpNextCard view={upNextView} /> : null}
-          <ParentTimeline days={days} />
+          <WeekTimeline days={days} />
         </div>
         <aside className="flex flex-col gap-4" aria-label="The week at a glance">
           <WeekGlance
             eyebrow={isThisWeek ? "This week" : "That week"}
             total={progress.lessons === 0 ? "No lessons" : plural(progress.lessons, "lesson")}
             breakdown={breakdown || undefined}
-            kids={kids}
-            waiting={progress.waiting}
+            rows={kids}
+            payment={
+              progress.waiting > 0
+                ? {
+                    tone: "warning",
+                    text: `${plural(progress.waiting, "lesson")} waiting for your payment`,
+                    href: "/parent/payments",
+                  }
+                : { tone: "success", text: "Nothing waiting for your payment" }
+            }
           />
-          <TimelineKey cat={kids[0]?.cat ?? 1} />
+          <TimelineKey cat={kids[0]?.cat ?? 1} colourOf="child’s colour" pendingLabel="Needs your payment" />
         </aside>
       </div>
     </>

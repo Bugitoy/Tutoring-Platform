@@ -84,10 +84,10 @@ export function TimelineMarker({ mark, cat }: { mark: TimelineMark | "empty" | "
   }
 }
 
-function ActionLinks({ actions }: { actions: TimelineAction[] }) {
+function ActionLinks({ actions, stacked }: { actions: TimelineAction[]; stacked?: boolean }) {
   if (actions.length === 0) return null;
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">
+    <div className={cn("flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2", !stacked && "sm:justify-end")}>
       {actions.map((action) =>
         action.primary ? (
           <Link key={action.label} href={action.href} className={buttonVariants({ size: "sm" })}>
@@ -107,10 +107,11 @@ function ActionLinks({ actions }: { actions: TimelineAction[] }) {
   );
 }
 
-function LessonRow({ row }: { row: TimelineLessonView }) {
+/** One lesson: time and pill, title, details, and its actions (beside it, or under it when `stacked`). */
+export function LessonRow({ row, stacked }: { row: TimelineLessonView; stacked?: boolean }) {
   const quiet = row.mark === "done";
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+    <div className={cn("flex flex-col gap-2", !stacked && "sm:flex-row sm:items-start sm:justify-between sm:gap-4")}>
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1" style={{ minHeight: FIRST_LINE_PX }}>
           <span
@@ -137,13 +138,13 @@ function LessonRow({ row }: { row: TimelineLessonView }) {
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">{row.meta}</p>
       </div>
-      <ActionLinks actions={row.actions} />
+      <ActionLinks actions={row.actions} stacked={stacked} />
     </div>
   );
 }
 
 /** The week as a list down a line: one row per lesson, days on the left, a dot per lesson. */
-export function ParentTimeline({ days }: { days: TimelineDayView[] }) {
+export function WeekTimeline({ days }: { days: TimelineDayView[] }) {
   const lastDay = days.length - 1;
   return (
     <ol aria-label="Lessons this week" className="rounded-2xl border border-border bg-card px-4 pt-1 pb-2 sm:px-6">
@@ -254,23 +255,27 @@ export function UpNextCard({ view }: { view: UpNextView }) {
   );
 }
 
-export type GlanceChild = { id: string; name: string; cat: CatIndex; line: string };
+/** One line of the side panel: a child (parents) or a subject (students). */
+export type GlanceRow = { id: string; name: string; cat: CatIndex; line: string };
 
-/** The side panel: the week's counts, each child's lessons and whether anything needs paying. */
+/** The side panel's payment line: a warning that links to Payments, or an all-clear. */
+export type GlancePayment = { tone: "warning"; text: string; href: string } | { tone: "success"; text: string };
+
+/** The side panel: the week's counts, a line per child or subject, and whether anything needs paying. */
 export function WeekGlance({
   eyebrow,
   total,
   breakdown,
-  kids,
-  waiting,
+  rows,
+  payment,
 }: {
   eyebrow: string;
   /** "8 lessons" */
   total: string;
   /** "3 done · 5 to come" */
   breakdown?: string;
-  kids: GlanceChild[];
-  waiting: number;
+  rows: GlanceRow[];
+  payment?: GlancePayment;
 }) {
   return (
     <section aria-labelledby="week-glance" className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
@@ -281,59 +286,77 @@ export function WeekGlance({
         <p className="mt-1 text-[28px] leading-9 font-bold text-foreground">{total}</p>
         {breakdown ? <p className="text-[13px] text-muted-foreground">{breakdown}</p> : null}
       </div>
-      <ul className="flex flex-col gap-3 border-t border-border pt-4">
-        {kids.map((kid) => (
-          <li key={kid.id} className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className={cn("flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white", CAT_CLASS[kid.cat].solid)}
+      {rows.length > 0 ? (
+        <ul className="flex flex-col gap-3 border-t border-border pt-4">
+          {rows.map((row) => (
+            <li key={row.id} className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white",
+                  CAT_CLASS[row.cat].solid,
+                )}
+              >
+                {row.name.charAt(0)}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-foreground">{row.name}</span>
+                <span className="block text-xs text-muted-foreground">{row.line}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {payment ? (
+        <div className="border-t border-border pt-4">
+          {payment.tone === "warning" ? (
+            <Link
+              href={payment.href}
+              className="flex items-center gap-2 rounded-sm text-[13px] font-semibold text-status-warning-fg outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              {kid.name.charAt(0)}
-            </span>
-            <span className="min-w-0">
-              <span className="block text-sm font-bold text-foreground">{kid.name}</span>
-              <span className="block text-xs text-muted-foreground">{kid.line}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <div className="border-t border-border pt-4">
-        {waiting > 0 ? (
-          <Link
-            href="/parent/payments"
-            className="flex items-center gap-2 rounded-sm text-[13px] font-semibold text-status-warning-fg outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
-            {waiting} {waiting === 1 ? "lesson" : "lessons"} waiting for your payment
-          </Link>
-        ) : (
-          <p className="flex items-center gap-2 text-[13px] font-semibold text-status-success-fg">
-            <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
-            Nothing waiting for your payment
-          </p>
-        )}
-      </div>
+              <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
+              {payment.text}
+            </Link>
+          ) : (
+            <p className="flex items-center gap-2 text-[13px] font-semibold text-status-success-fg">
+              <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+              {payment.text}
+            </p>
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }
 
-const KEY: { mark: TimelineMark | "now"; label: string }[] = [
-  { mark: "done", label: "Done" },
-  { mark: "upcoming", label: "Coming up, ringed in the child’s colour" },
-  { mark: "pending", label: "Needs your payment" },
-  { mark: "missed", label: "Missed or cancelled" },
-  { mark: "now", label: "The time right now" },
-];
-
-/** What the timeline's dots mean. */
-export function TimelineKey({ cat }: { cat: CatIndex }) {
+/** What the timeline's dots mean. `colourOf` finishes "ringed in the …": "child’s colour". */
+export function TimelineKey({
+  cat,
+  colourOf,
+  pendingLabel,
+  showNow = true,
+}: {
+  cat: CatIndex;
+  colourOf: string;
+  pendingLabel: string;
+  /** The now line is only on the week timeline. */
+  showNow?: boolean;
+}) {
+  const all: { mark: TimelineMark | "now"; label: string }[] = [
+    { mark: "done", label: "Done" },
+    { mark: "upcoming", label: `Coming up, ringed in the ${colourOf}` },
+    { mark: "pending", label: pendingLabel },
+    { mark: "missed", label: "Missed or cancelled" },
+    { mark: "now", label: "The time right now" },
+  ];
+  const key = showNow ? all : all.filter((item) => item.mark !== "now");
   return (
     <section aria-labelledby="timeline-key" className="rounded-2xl border border-border bg-card px-5 py-4">
       <h2 id="timeline-key" className="sr-only">
         Key
       </h2>
       <ul className="flex flex-col gap-2.5 text-xs text-muted-foreground">
-        {KEY.map((item) => (
+        {key.map((item) => (
           <li key={item.mark} className="flex items-center gap-2.5">
             <span aria-hidden="true" className="flex w-3.5 shrink-0 justify-center">
               <TimelineMarker mark={item.mark} cat={cat} />

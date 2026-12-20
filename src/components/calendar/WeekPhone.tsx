@@ -11,14 +11,14 @@ import {
   type TimelineDayView,
   type TimelineLessonView,
   type UpNextView,
-} from "@/components/calendar/ParentTimeline";
+} from "@/components/calendar/WeekTimeline";
 import { CAT_CLASS } from "@/components/calendar/styles";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { StatusPill } from "@/components/shared/StatusPill";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDayNumber, formatWeekday, formatYmdLong } from "@/lib/format";
 
-type ParentWeekPhoneProps = {
+type WeekPhoneProps = {
   days: TimelineDayView[];
   today: string;
   isThisWeek: boolean;
@@ -63,7 +63,7 @@ function dotClass(row: TimelineLessonView): string {
  * Parent · Calendar on a phone: a strip of the week's days, then the lessons from today on as
  * cards. This week's earlier lessons wait behind a button; finished lessons shrink to one line.
  */
-export function ParentWeekPhone({
+export function WeekPhone({
   days,
   today,
   isThisWeek,
@@ -76,7 +76,7 @@ export function ParentWeekPhone({
   upNext,
   focusDate,
   className,
-}: ParentWeekPhoneProps) {
+}: WeekPhoneProps) {
   const earlierCount = isThisWeek
     ? days.filter((day) => day.date < today).reduce((count, day) => count + lessonsOn(day).length, 0)
     : 0;
