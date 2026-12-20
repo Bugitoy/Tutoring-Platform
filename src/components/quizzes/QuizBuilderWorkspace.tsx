@@ -123,6 +123,7 @@ import {
 } from "./pageRendering";
 import { FlashcardsTab } from "./FlashcardsTab";
 import { loadFlashcardLibrary, onFlashcardsChanged } from "./flashcardStore";
+import { AddBankQuestionDialog } from "./AddBankQuestionDialog";
 import { MyDocumentsTab, type MyDocumentEntry } from "./MyDocumentsTab";
 import { PaginationBar } from "./PaginationBar";
 import { PastPapersTab, type PastPaperEntry } from "./PastPapersTab";
@@ -341,6 +342,8 @@ export function QuizBuilderWorkspace({
     open: Boolean(studyHelper && initialSearchParams?.helper),
     workingOn: initialSearchParams?.helper || undefined,
   }));
+  // Question bank → Add question (keyed so each opening starts with a fresh question)
+  const [addQuestion, setAddQuestion] = useState<{ open: boolean; key: number }>({ open: false, key: 0 });
   const askHelper = studyHelper
     ? (q: QuizQuestion) =>
         setHelper({
@@ -3550,6 +3553,15 @@ export function QuizBuilderWorkspace({
                 <SelectItem value="long">Long answer ({bankTypeCounts.long})</SelectItem>
               </SelectContent>
             </Select>
+
+            <Button
+              type="button"
+              className="h-10 shrink-0"
+              onClick={() => setAddQuestion((current) => ({ open: true, key: current.key + 1 }))}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Add question
+            </Button>
           </div>
         </div>
 
@@ -3584,8 +3596,20 @@ export function QuizBuilderWorkspace({
               title={bankQuestions.length === 0 ? "Your question bank is empty" : "No questions match those filters"}
               description={
                 bankQuestions.length === 0
-                  ? "Split a past paper in “Make a quiz” to fill your reusable question bank."
+                  ? "Add a question yourself, or split a past paper in “Make a quiz”, to fill your reusable question bank."
                   : "Try clearing a topic filter or searching with different words."
+              }
+              action={
+                bankQuestions.length === 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setAddQuestion((current) => ({ open: true, key: current.key + 1 }))}
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    Add question
+                  </Button>
+                ) : undefined
               }
             />
           </div>
@@ -3822,6 +3846,20 @@ export function QuizBuilderWorkspace({
       </Tabs.Panel>
 
       {/* ──────────────── DIALOGS ──────────────── */}
+
+      {/* Question bank → Add question: starts on the bank's chosen subject, or the student's curriculum */}
+      <AddBankQuestionDialog
+        key={addQuestion.key}
+        open={addQuestion.open}
+        onOpenChange={(open) => setAddQuestion((current) => ({ ...current, open }))}
+        ownerId={tutorId}
+        geminiConfigured={geminiConfigured}
+        defaultCurriculumId={
+          bankSubjectFilter !== ALL ? bankSubjectFilter.split(":")[0] : (defaultCurriculumId ?? "")
+        }
+        defaultSubjectId={bankSubjectFilter !== ALL ? (bankSubjectFilter.split(":")[1] ?? "") : ""}
+        onSave={saveBankQuestion}
+      />
       <UploadDocumentDialog
         open={uploadPaperDialogOpen}
         onOpenChange={setUploadPaperDialogOpen}
