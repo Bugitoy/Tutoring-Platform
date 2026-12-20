@@ -78,7 +78,7 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
         id: request.id,
         childName: student.firstName,
         summary: `${subjectShort(lesson.curriculumId, lesson.subjectId)} with ${tutor?.fullName ?? "a tutor"} · ${formatBookingWhen(lesson.start)} · ${formatMoney(request.amount)}`,
-        note: `${student.firstName} booked this lesson himself. The time is held for 12 hours.`,
+        note: `${student.firstName} booked this lesson. The time is held for 12 hours.`,
         reviewHref: `/parent/tutors/${lesson.tutorId}/book?request=${request.id}`,
       };
     }),

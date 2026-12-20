@@ -64,7 +64,7 @@ export function RequestCheckout({
             <p className="text-sm font-semibold text-foreground">{lessonLine}</p>
             {goal ? <p className="mt-1 text-[13px] text-muted-foreground">{childName}’s goal: “{goal}”</p> : null}
             <p className="mt-2 text-[13px] text-muted-foreground">
-              {childName} booked this lesson himself. The time is held for 12 hours.
+              {childName} booked this lesson. The time is held for 12 hours.
             </p>
           </SectionCard>
           <CardSection step={2} formId="request-card-form" cardName={cardName} savedCard={savedCard} onSubmit={() => void pay()} />
