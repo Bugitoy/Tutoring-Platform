@@ -342,6 +342,35 @@ export function flashcardFromBankQuestion(
   });
 }
 
+/**
+ * Cards for an existing deck from Question Bank items (Question bank → Make flashcards). A question
+ * whose card the deck already has (same front words and picture) is skipped, so adding the same
+ * questions twice doesn't double them up. Times are staggered so the cards keep the given order.
+ */
+export function bankCardsForDeck(input: {
+  questions: readonly QuizQuestion[];
+  deck: Pick<FlashcardDeck, "id">;
+  existing: readonly Flashcard[];
+  ownerId: string;
+  now?: string;
+}): { cards: Flashcard[]; skipped: number } {
+  const key = (card: Pick<Flashcard, "front" | "frontImageUrl">) => `${card.front.trim()}\u0000${card.frontImageUrl ?? ""}`;
+  const seen = new Set(input.existing.filter((card) => card.deckId === input.deck.id).map(key));
+  const base = new Date(input.now ?? new Date().toISOString()).getTime();
+  const cards: Flashcard[] = [];
+  input.questions.forEach((question, index) => {
+    const card = flashcardFromBankQuestion(question, {
+      deckId: input.deck.id,
+      ownerId: input.ownerId,
+      now: new Date(base + index).toISOString(),
+    });
+    if (seen.has(key(card))) return;
+    seen.add(key(card));
+    cards.push(card);
+  });
+  return { cards, skipped: input.questions.length - cards.length };
+}
+
 /** Converts a list of Question Bank items into a study-ready FlashcardDeck and its Flashcards. */
 export function deckFromBankQuestions(input: {
   ownerId: string;

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  bankCardsForDeck,
   buildStarterFlashcards,
   createNewFlashcard,
   deckFromBankQuestions,
@@ -207,5 +208,53 @@ describe("flashcards spaced repetition", () => {
     assert.equal(decks.length, 2);
     assert.equal(cards.length, 12);
     assert.ok(cards.every((c) => c.front.trim().length > 0 && c.back.trim().length > 0));
+  });
+});
+
+describe("Question bank → Make flashcards (bankCardsForDeck)", () => {
+  const now = "2026-12-20T09:00:00.000Z";
+  const question = (id: string, promptText: string): QuizQuestion => ({
+    id,
+    tutorId: "u1",
+    number: "1",
+    type: "long",
+    promptText,
+    options: [],
+    marks: 2,
+    topic: "Quadratics",
+    curriculumId: "bgcse",
+    subjectId: "mathematics",
+    answer: "$x = 3$",
+    answerExplanation: "",
+    answerSource: "tutor",
+    answerConfirmed: true,
+    crops: [],
+    sourceDocumentName: "Manual question",
+    createdAt: now,
+    updatedAt: now,
+  });
+  const a = question("qa", "Solve $x^2 = 9$.");
+  const b = question("qb", "Solve $2x = 6$.");
+
+  it("skips questions the deck already has, adds the rest in order", () => {
+    const first = bankCardsForDeck({ questions: [a], deck: { id: "d1" }, existing: [], ownerId: "u1", now });
+    assert.equal(first.cards.length, 1);
+    assert.equal(first.skipped, 0);
+
+    const again = bankCardsForDeck({ questions: [a, b], deck: { id: "d1" }, existing: first.cards, ownerId: "u1", now });
+    assert.equal(again.skipped, 1);
+    assert.deepEqual(
+      again.cards.map((card) => card.front),
+      ["Solve $2x = 6$."],
+    );
+    assert.equal(again.cards[0].deckId, "d1");
+  });
+
+  it("only counts cards in the chosen deck, and keeps the questions' order", () => {
+    const elsewhere = bankCardsForDeck({ questions: [a], deck: { id: "other" }, existing: [], ownerId: "u1", now }).cards;
+    const made = bankCardsForDeck({ questions: [b, a], deck: { id: "d1" }, existing: elsewhere, ownerId: "u1", now });
+    assert.equal(made.skipped, 0);
+    assert.deepEqual(made.cards.map((card) => card.front), ["Solve $2x = 6$.", "Solve $x^2 = 9$."]);
+    assert.ok(made.cards[0].createdAt < made.cards[1].createdAt, "later questions get later times");
   });
 });

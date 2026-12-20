@@ -12,6 +12,7 @@ import {
   Clock,
   FileCheck2,
   FileText,
+  GalleryVerticalEnd,
   ImageIcon,
   Layers,
   ListOrdered,
@@ -124,6 +125,7 @@ import {
 import { FlashcardsTab } from "./FlashcardsTab";
 import { loadFlashcardLibrary, onFlashcardsChanged } from "./flashcardStore";
 import { AddBankQuestionDialog } from "./AddBankQuestionDialog";
+import { MakeFlashcardsDialog } from "./MakeFlashcardsDialog";
 import { MyDocumentsTab, type MyDocumentEntry } from "./MyDocumentsTab";
 import { PaginationBar } from "./PaginationBar";
 import { PastPapersTab, type PastPaperEntry } from "./PastPapersTab";
@@ -344,6 +346,8 @@ export function QuizBuilderWorkspace({
   }));
   // Question bank → Add question (keyed so each opening starts with a fresh question)
   const [addQuestion, setAddQuestion] = useState<{ open: boolean; key: number }>({ open: false, key: 0 });
+  // Question bank → Make flashcards from the ticked questions
+  const [makeCards, setMakeCards] = useState<{ open: boolean; key: number }>({ open: false, key: 0 });
   const askHelper = studyHelper
     ? (q: QuizQuestion) =>
         setHelper({
@@ -704,6 +708,24 @@ export function QuizBuilderWorkspace({
       deckId: nextTab === "flashcards" ? flashcardDeckId : null,
       studyMode: nextTab === "flashcards" ? flashcardStudyMode : false,
     });
+  }
+
+  /** After Make flashcards: clear the ticks and offer to open the deck the cards went into. */
+  function handleFlashcardsMade(deck: FlashcardDeck, added: number, skipped: number) {
+    setSelectedBankIds(new Set());
+    const openDeck = {
+      label: "Open deck",
+      onClick: () => {
+        setTab("flashcards");
+        handleOpenFlashcardDeck(deck.id, false);
+      },
+    };
+    if (added === 0) {
+      toast(`Those questions are already in “${deck.title}”.`, { action: openDeck });
+      return;
+    }
+    const already = skipped > 0 ? ` ${skipped} ${skipped === 1 ? "was" : "were"} already there.` : "";
+    toast.success(`Added ${added} ${added === 1 ? "card" : "cards"} to “${deck.title}”.${already}`, { action: openDeck });
   }
 
   function handleOpenFlashcardDeck(nextDeckId: string | null, nextStudyMode: boolean) {
@@ -3577,6 +3599,15 @@ export function QuizBuilderWorkspace({
               </Button>
               <Button
                 type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setMakeCards((current) => ({ open: true, key: current.key + 1 }))}
+              >
+                <GalleryVerticalEnd className="size-4" aria-hidden="true" />
+                Make flashcards
+              </Button>
+              <Button
+                type="button"
                 size="sm"
                 onClick={() => {
                   setBankQuizTitle("");
@@ -3846,6 +3877,18 @@ export function QuizBuilderWorkspace({
       </Tabs.Panel>
 
       {/* ──────────────── DIALOGS ──────────────── */}
+
+      {/* Question bank → Make flashcards from the ticked questions */}
+      <MakeFlashcardsDialog
+        key={`make-cards-${makeCards.key}`}
+        open={makeCards.open}
+        onOpenChange={(open) => setMakeCards((current) => ({ ...current, open }))}
+        ownerId={tutorId}
+        questions={bankQuestions.filter((q) => selectedBankIds.has(q.id))}
+        decks={flashcardDecks}
+        cards={flashcards}
+        onMade={handleFlashcardsMade}
+      />
 
       {/* Question bank → Add question: starts on the bank's chosen subject, or the student's curriculum */}
       <AddBankQuestionDialog
