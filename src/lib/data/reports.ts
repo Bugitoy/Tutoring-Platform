@@ -1,5 +1,6 @@
 import { LESSONS } from "@/lib/mock/lessons";
-import { REPORT_DRAFTS, REPORTS, TERM_PROGRESS, WHITEBOARD_PAGES } from "@/lib/mock/reports";
+import { countTerm } from "@/lib/childSummary";
+import { REPORT_DRAFTS, REPORTS, TERMS, WHITEBOARD_PAGES } from "@/lib/mock/reports";
 import { getStudentById } from "@/lib/mock/users";
 import { reportOpen } from "@/lib/room";
 import type {
@@ -55,8 +56,13 @@ export async function getWhiteboardPages(lessonId: string): Promise<WhiteboardPa
   return WHITEBOARD_PAGES[lessonId] ?? [];
 }
 
-export async function getTermProgress(studentId: string): Promise<TermProgress | undefined> {
-  return TERM_PROGRESS[studentId];
+/** Attendance and homework so far this term, counted from the student's lessons and reports. */
+export async function getTermProgress(studentId: string, now: string): Promise<TermProgress | undefined> {
+  const term = TERMS[studentId];
+  if (!term) return undefined;
+  const lessons = LESSONS.filter((lesson) => lesson.studentId === studentId);
+  const ids = new Set(lessons.map((lesson) => lesson.id));
+  return countTerm(term, lessons, REPORTS.filter((report) => ids.has(report.lessonId)), now);
 }
 
 /** Checks the after-class form and turns it into a report. Throws a message the tutor can act on. */

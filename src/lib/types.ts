@@ -401,13 +401,19 @@ export interface EarningsWeek {
   amount: Money;
 }
 
+/** Counted from lessons and reports by `countTerm`, never stored. */
 export interface TermProgress {
+  /** "Term 3 · week 7" */
   termLabel: string;
   termStart: string;
   attended: number;
-  scheduled: number;
+  /** Lessons held so far this term: attended or missed. */
+  held: number;
   homeworkDone: number;
+  /** Homework handed in or past its due date. */
   homeworkSet: number;
+  /** Homework set but not due yet. */
+  homeworkNotDue: number;
   tutors: number;
 }
 

@@ -53,7 +53,7 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
   const [tutors, requests, progress, reports, next, teaching, threads] = await Promise.all([
     listTutors(),
     getPendingPaymentRequests(parent.id),
-    getTermProgress(child.id),
+    getTermProgress(child.id, now),
     getReportsForParent(parent.id, child.id),
     getNextLesson(child.id, now),
     getTutorsForStudent(child.id),
@@ -128,12 +128,13 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
         <div className="grid gap-4 md:grid-cols-3">
           <StatCard
             label="Lessons attended this term"
-            value={progress ? `${progress.attended} of ${progress.scheduled}` : "—"}
-            progress={progress && progress.scheduled > 0 ? Math.round((progress.attended / progress.scheduled) * 100) : undefined}
+            value={progress && progress.held > 0 ? `${progress.attended} of ${progress.held}` : "None yet"}
+            progress={progress && progress.held > 0 ? Math.round((progress.attended / progress.held) * 100) : undefined}
           />
           <StatCard
-            label="Homework completed"
-            value={progress ? `${progress.homeworkDone} of ${progress.homeworkSet}` : "—"}
+            label="Homework handed in"
+            value={progress && progress.homeworkSet > 0 ? `${progress.homeworkDone} of ${progress.homeworkSet}` : "None due yet"}
+            subline={progress && progress.homeworkNotDue > 0 ? `${progress.homeworkNotDue} more not due yet` : undefined}
             progress={
               progress && progress.homeworkSet > 0 ? Math.round((progress.homeworkDone / progress.homeworkSet) * 100) : undefined
             }

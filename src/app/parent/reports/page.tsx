@@ -43,7 +43,7 @@ async function ParentReports({ searchParams }: { searchParams: SearchParams }) {
   const [tutors, all, progress] = await Promise.all([
     listTutors(),
     getReportsForParent(parent.id, only?.id),
-    Promise.all(shown.map(async (child) => ({ child, progress: await getTermProgress(child.id) }))),
+    Promise.all(shown.map(async (child) => ({ child, progress: await getTermProgress(child.id, now) }))),
   ]);
   const tutorOf = (id: string) => tutors.find((tutor) => tutor.id === id);
 
@@ -114,7 +114,7 @@ async function ParentReports({ searchParams }: { searchParams: SearchParams }) {
                   <div className="flex justify-between gap-3">
                     <dt className="text-muted-foreground">Lessons attended</dt>
                     <dd className="font-bold text-foreground">
-                      {term.attended} of {term.scheduled}
+                      {term.attended} of {term.held}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3">

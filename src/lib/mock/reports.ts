@@ -1,4 +1,5 @@
-import type { Report, ReportDraft, TermProgress, TopicProgress, WhiteboardPage } from "@/lib/types";
+import type { Term } from "@/lib/childSummary";
+import type { Report, ReportDraft, TopicProgress, WhiteboardPage } from "@/lib/types";
 import { IDS, cat } from "./ids";
 
 /** Today’s 15:00 lesson is waiting for Ms. Molefe’s report; this is what her form starts with. */
@@ -147,25 +148,10 @@ export const WHITEBOARD_PAGES: Record<string, WhiteboardPage[]> = {
   ],
 };
 
-export const TERM_PROGRESS: Record<string, TermProgress> = {
-  [IDS.neo]: {
-    termLabel: "Term 3 · week 7",
-    termStart: "2026-09-07",
-    attended: 11,
-    scheduled: 12,
-    homeworkDone: 8,
-    homeworkSet: 10,
-    tutors: 2,
-  },
-  [IDS.lesego]: {
-    termLabel: "Term 3 · week 7",
-    termStart: "2026-09-07",
-    attended: 10,
-    scheduled: 10,
-    homeworkDone: 7,
-    homeworkSet: 8,
-    tutors: 1,
-  },
+/** Each student's current school term. Attendance and homework are counted from lessons and reports. */
+export const TERMS: Record<string, Term> = {
+  [IDS.neo]: { name: "Term 3", start: "2026-09-07" },
+  [IDS.lesego]: { name: "Term 3", start: "2026-09-07" },
 };
 
 export const TOPICS: Record<string, TopicProgress[]> = {
