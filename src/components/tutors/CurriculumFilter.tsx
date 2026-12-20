@@ -215,32 +215,35 @@ export function CurriculumFilter({
           {state.curriculumId === "any" ? (
             <p className="text-sm text-muted-foreground">Choose a curriculum to pick a subject.</p>
           ) : (
-            <ScrollArea className="h-[260px] rounded-xl border border-border">
-              <div className="p-3">
-                <FilterChip
-                  pressed={state.subjectId === "any"}
-                  onPressedChange={() => patch(withSubject(state, "any"))}
-                >
-                  Any subject
-                </FilterChip>
-                {groups.map((group) => (
-                  <div key={group.id} className="mt-3">
-                    <p className="mb-2 text-xs font-semibold text-text-secondary">{group.name}</p>
-                    <div className="flex flex-wrap gap-2">
-                      {group.subjects.map((subject) => (
-                        <FilterChip
-                          key={subject.id}
-                          pressed={state.subjectId === subject.id}
-                          onPressedChange={() => patch(withSubject(state, subject.id))}
-                        >
-                          {subject.name}
-                        </FilterChip>
-                      ))}
+            // The padding keeps the scrollbar inside the border, clear of the rounded corners.
+            <div className="rounded-xl border border-border p-1.5">
+              <ScrollArea className="h-[246px] rounded-lg">
+                <div className="py-1.5 pr-4 pl-1.5">
+                  <FilterChip
+                    pressed={state.subjectId === "any"}
+                    onPressedChange={() => patch(withSubject(state, "any"))}
+                  >
+                    Any subject
+                  </FilterChip>
+                  {groups.map((group) => (
+                    <div key={group.id} className="mt-3">
+                      <p className="mb-2 text-xs font-semibold text-text-secondary">{group.name}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {group.subjects.map((subject) => (
+                          <FilterChip
+                            key={subject.id}
+                            pressed={state.subjectId === subject.id}
+                            onPressedChange={() => patch(withSubject(state, subject.id))}
+                          >
+                            {subject.name}
+                          </FilterChip>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </ScrollArea>
+                  ))}
+                </div>
+              </ScrollArea>
+            </div>
           )}
         </div>
       </div>
