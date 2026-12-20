@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { gridRange, monthGrid } from "./calendar";
-import { getLessonsForParent, getLessonsForStudent, getParentMonthSummary, getUpcomingLessons, getPastLessons } from "./data/lessons";
+import { getLessonsForStudent, getParentUpNext, getParentWeek, getUpcomingLessons, getPastLessons } from "./data/lessons";
 import { gaboroneDate } from "./format";
 import { lessonStatusView, parentPayerNote } from "./lessonStatus";
 import { IDS, MOCK_NOW_ISO } from "./mock/ids";
 import { LESSONS } from "./mock/lessons";
+import { buildParentTimeline, weekProgress } from "./parentWeek";
 
 const now = MOCK_NOW_ISO;
 const lesson = (id: string) => {
@@ -82,11 +83,16 @@ describe("Student · My lessons October data (section 7.2)", () => {
   });
 });
 
-describe("Parent · Calendar October data (section 7.14)", () => {
-  it("shows both children’s lessons with the cancelled and refunded one", async () => {
-    const lessons = await getLessonsForParent(IDS.masego, "2026-10");
-    const lesego = lessons.filter((item) => item.studentId === IDS.lesego).map((item) => gaboroneDate(item.start));
-    assert.deepEqual(lesego, ["2026-10-07", "2026-10-14", "2026-10-16", "2026-10-21", "2026-10-28"]);
+describe("Parent · Calendar week data (section 7.14)", () => {
+  const who = (item: { studentId: string; start: string }) =>
+    `${item.studentId === IDS.neo ? "Neo" : "Lesego"} ${gaboroneDate(item.start)}`;
+
+  it("shows both children’s lessons for a week, with the cancelled and refunded one", async () => {
+    const lessons = await getParentWeek(IDS.masego, "2026-10-12");
+    assert.deepEqual(lessons.map(who), ["Neo 2026-10-13", "Lesego 2026-10-14", "Neo 2026-10-15", "Lesego 2026-10-16", "Neo 2026-10-18"]);
+
+    const lesego = await getParentWeek(IDS.masego, "2026-10-12", IDS.lesego);
+    assert.deepEqual(lesego.map(who), ["Lesego 2026-10-14", "Lesego 2026-10-16"]);
 
     const cancelled = lessonStatusView(lesson("lesson-lesego-oct-16"), "parent", { now });
     assert.equal(cancelled.label, "Cancelled · refunded");
@@ -97,13 +103,36 @@ describe("Parent · Calendar October data (section 7.14)", () => {
     assert.equal(parentPayerNote(lesson("lesson-neo-oct-22-pm"), "Neo"), "you paid");
   });
 
-  it("matches “October so far”", async () => {
-    const summary = await getParentMonthSummary(IDS.masego, [IDS.neo, IDS.lesego], "2026-10", now);
-    assert.deepEqual(summary.children, [
-      { studentId: IDS.neo, attended: 8, held: 9 },
-      { studentId: IDS.lesego, attended: 3, held: 3 },
+  it("counts the week’s lessons by how they went, and payment requests apart", async () => {
+    const counts = async (week: string) => weekProgress(await getParentWeek(IDS.masego, week), now);
+    assert.deepEqual(await counts("2026-10-12"), { lessons: 4, done: 3, missed: 1, toCome: 0, waiting: 0 });
+    assert.deepEqual(await counts("2026-10-19"), { lessons: 8, done: 3, missed: 0, toCome: 5, waiting: 0 });
+    assert.deepEqual(await counts("2026-10-26"), { lessons: 2, done: 0, missed: 0, toCome: 2, waiting: 1 });
+  });
+
+  it("lists every day of the week, with today’s now line before its next lesson", async () => {
+    const days = buildParentTimeline("2026-10-19", await getParentWeek(IDS.masego, "2026-10-19"), now);
+    const rows = days.map((day) => day.items.map((item) => (item.kind === "now" ? "now" : item.lesson.id)));
+    assert.deepEqual(rows, [
+      [],
+      ["lesson-neo-oct-20"],
+      ["lesson-lesego-oct-21"],
+      ["lesson-neo-oct-22-am", "now", "lesson-lesego-oct-22", "lesson-neo-oct-22-pm"],
+      [],
+      ["lesson-neo-oct-24", "lesson-lesego-oct-24"],
+      ["lesson-neo-oct-25"],
     ]);
-    assert.equal(summary.stillToCome, 5);
-    assert.deepEqual(summary.waiting, { count: 1, amount: 9000 });
+  });
+
+  it("leaves the now line out of other weeks", async () => {
+    const days = buildParentTimeline("2026-10-26", await getParentWeek(IDS.masego, "2026-10-26"), now);
+    assert.ok(days.every((day) => day.items.every((item) => item.kind === "lesson")));
+  });
+
+  it("picks the next booked lesson for Up next, for both children or one", async () => {
+    assert.equal((await getParentUpNext(IDS.masego, now))?.id, "lesson-lesego-oct-22");
+    assert.equal((await getParentUpNext(IDS.masego, now, IDS.neo))?.id, "lesson-neo-oct-22-pm");
+    // Late on Sunday the next one is in the week after.
+    assert.equal((await getParentUpNext(IDS.masego, "2026-10-25T12:00:00+02:00"))?.id, "lesson-lesego-oct-28");
   });
 });

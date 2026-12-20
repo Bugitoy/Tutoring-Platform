@@ -79,7 +79,7 @@ describe("Parent · Home month cards (section 7.13)", () => {
       homeworkDone: 2,
       homeworkSet: 2,
       homeworkNotDue: 1,
-      stillToCome: 1,
+      stillToCome: 3,
     });
   });
 

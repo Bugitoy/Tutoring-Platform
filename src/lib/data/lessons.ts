@@ -28,19 +28,31 @@ export async function getLessonsForStudent(studentId: string, month: string): Pr
   return LESSONS.filter((lesson) => lesson.studentId === studentId && onMonthGrid(lesson.start, month)).sort(byStart);
 }
 
-/** Lessons on the month grid for every child of the parent, or just one child. */
-export async function getLessonsForParent(
-  parentId: string,
-  month: string,
-  childId?: string,
-): Promise<Lesson[]> {
+/** Every child's lessons from Monday `weekStart` to the Sunday after it, or one child's. */
+export async function getParentWeek(parentId: string, weekStart: string, childId?: string): Promise<Lesson[]> {
+  const to = addGaboroneDays(weekStart, 6);
   return LESSONS.filter((lesson) => {
-    if (!onMonthGrid(lesson.start, month)) return false;
+    const day = gaboroneDate(lesson.start);
+    if (day < weekStart || day > to) return false;
     const student = getStudentById(lesson.studentId);
     if (!student || student.linkedParentId !== parentId) return false;
-    if (childId && lesson.studentId !== childId) return false;
-    return true;
+    return !childId || lesson.studentId === childId;
   }).sort(byStart);
+}
+
+/**
+ * The lesson a parent's children (or one child) have next: one happening now, or the next booked
+ * one. Lessons still waiting for payment don't count.
+ */
+export async function getParentUpNext(parentId: string, now: string, childId?: string): Promise<Lesson | undefined> {
+  const nowMs = new Date(now).getTime();
+  return LESSONS.filter((lesson) => {
+    if (lesson.status !== "booked" && lesson.status !== "live") return false;
+    if (endMs(lesson) <= nowMs) return false;
+    const student = getStudentById(lesson.studentId);
+    if (!student || student.linkedParentId !== parentId) return false;
+    return !childId || lesson.studentId === childId;
+  }).sort(byStart)[0];
 }
 
 /** Lessons and open slots from Monday `weekStart` to the Sunday after it. */
@@ -225,48 +237,6 @@ export async function getTutorsForStudent(studentId: string): Promise<StudentTut
   return [...byTutor.entries()]
     .sort((a, b) => b[1].count - a[1].count)
     .map(([tutorId, entry]) => ({ tutorId, subjects: entry.subjects }));
-}
-
-export type ParentMonthSummary = {
-  children: { studentId: string; attended: number; held: number }[];
-  stillToCome: number;
-  waiting: { count: number; amount: number };
-};
-
-/** "October so far" on Parent · Calendar. */
-export async function getParentMonthSummary(
-  parentId: string,
-  childIds: string[],
-  month: string,
-  now: string,
-): Promise<ParentMonthSummary> {
-  const nowMs = new Date(now).getTime();
-  const inMonth = LESSONS.filter(
-    (lesson) => childIds.includes(lesson.studentId) && gaboroneDate(lesson.start).slice(0, 7) === month,
-  );
-
-  const children = childIds.map((studentId) => {
-    const past = inMonth.filter(
-      (lesson) => lesson.studentId === studentId && new Date(lesson.start).getTime() <= nowMs,
-    );
-    return {
-      studentId,
-      attended: past.filter((lesson) => lesson.status === "completed").length,
-      held: past.filter((lesson) => lesson.status === "completed" || lesson.status === "missed").length,
-    };
-  });
-
-  const stillToCome = inMonth.filter(
-    (lesson) =>
-      (lesson.status === "booked" || lesson.status === "live") && endMs(lesson) > nowMs,
-  ).length;
-
-  const pending = PAYMENT_REQUESTS.filter((request) => request.toParentId === parentId && request.status === "pending");
-  return {
-    children,
-    stillToCome,
-    waiting: { count: pending.length, amount: pending.reduce((sum, request) => sum + request.amount, 0) },
-  };
 }
 
 export async function rescheduleLesson(lessonId: string, start: string): Promise<Lesson> {

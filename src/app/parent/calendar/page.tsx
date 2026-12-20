@@ -1,18 +1,42 @@
 import { Suspense } from "react";
-import { CalendarSkeleton } from "@/components/calendar/CalendarSkeleton";
-import { CalendarWithDayPanel } from "@/components/calendar/CalendarWithDayPanel";
-import { CheckboxCard } from "@/components/shared/CheckboxCard";
-import { SectionCard } from "@/components/shared/SectionCard";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ParentTimeline,
+  TimelineKey,
+  UpNextCard,
+  WeekGlance,
+  type TimelineAction,
+  type TimelineDayView,
+  type TimelineLessonView,
+  type TimelineMark,
+  type TimelineRowView,
+  type UpNextView,
+} from "@/components/calendar/ParentTimeline";
 import { UrlSegmentedControl } from "@/components/shared/UrlSegmentedControl";
 import { PageHeader } from "@/components/shell/PageHeader";
-import { childCat, isYmd, monthOf } from "@/lib/calendar";
+import { buttonVariants } from "@/components/ui/button";
+import { childCat, isYmd, type CatIndex } from "@/lib/calendar";
 import { childKey, pickChild } from "@/lib/children";
 import { nowIso } from "@/lib/clock";
-import { getLessonsForParent, getParentMonthSummary } from "@/lib/data/lessons";
+import { getParentUpNext, getParentWeek } from "@/lib/data/lessons";
+import { getThreads, threadHref } from "@/lib/data/messages";
 import { getChildrenForParent, getDemoSession } from "@/lib/data/profiles";
 import { listTutors } from "@/lib/data/tutors";
-import { formatMoney, formatMonthTitle, gaboroneDate } from "@/lib/format";
-import { parentCalendarEvents, parentLegend, type ChildColour } from "@/lib/lessonEvents";
+import {
+  TIMEZONE_LABEL,
+  addGaboroneDays,
+  formatCountdown,
+  formatTime,
+  formatTimeRange,
+  formatYmdLong,
+  gaboroneDate,
+  relativeDayWord,
+} from "@/lib/format";
+import { lessonStatusKey, lessonStatusView, parentPayerNote, subjectShort } from "@/lib/lessonStatus";
+import { buildParentTimeline, weekProgress } from "@/lib/parentWeek";
+import { formatWeekTitle, weekStartOf } from "@/lib/tutorWeek";
+import type { Lesson, Student } from "@/lib/types";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -20,36 +44,154 @@ function one(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function plural(count: number, word: string) {
+  return `${count} ${count === 1 ? word : `${word}s`}`;
+}
+
+/** "Up next · Starts in 57 min", "Up next · Tomorrow at 16:00" or "Happening now". */
+function upNextEyebrow(lesson: Lesson, now: string): { eyebrow: string; live: boolean } {
+  if (lesson.status === "live" || new Date(lesson.start).getTime() <= new Date(now).getTime()) {
+    return { eyebrow: "Happening now", live: true };
+  }
+  const word = relativeDayWord(lesson.start, now);
+  const when =
+    word === "Today"
+      ? formatCountdown(lesson.start, now).pill
+      : `${word ?? formatYmdLong(gaboroneDate(lesson.start))} at ${formatTime(lesson.start)}`;
+  return { eyebrow: `Up next · ${when}`, live: false };
+}
+
 async function ParentCalendar({ searchParams }: { searchParams: SearchParams }) {
   const query = await searchParams;
   const now = nowIso();
   const today = gaboroneDate(now);
+  const thisWeek = weekStartOf(today);
+  const weekParam = one(query.week);
   const dateParam = one(query.date);
-  const date = isYmd(dateParam) ? dateParam : today;
-  const month = monthOf(date);
+  const weekStart = isYmd(weekParam) ? weekStartOf(weekParam) : isYmd(dateParam) ? weekStartOf(dateParam) : thisWeek;
+  const isThisWeek = weekStart === thisWeek;
 
   const { parent } = await getDemoSession();
   const children = await getChildrenForParent(parent.id);
-  const only = pickChild(children, one(query.child));
-  const colours: ChildColour[] = children.map((student, index) => ({ student, key: childKey(student), cat: childCat(index) }));
+  const childParam = one(query.child);
+  const only = pickChild(children, childParam);
+  const colours = new Map<string, { student: Student; key: string; cat: CatIndex }>(
+    children.map((student, index) => [student.id, { student, key: childKey(student), cat: childCat(index) }]),
+  );
 
-  const [tutors, lessons, summary] = await Promise.all([
+  const [tutors, lessons, threads, upNext] = await Promise.all([
     listTutors(),
-    getLessonsForParent(parent.id, month, only?.id),
-    getParentMonthSummary(
-      parent.id,
-      children.map((child) => child.id),
-      monthOf(today),
-      now,
-    ),
+    getParentWeek(parent.id, weekStart, only?.id),
+    getThreads(parent.id),
+    getParentUpNext(parent.id, now, only?.id),
   ]);
-  const tutorOf = (id: string) => tutors.find((tutor) => tutor.id === id);
+  const tutorName = (id: string) => tutors.find((item) => item.id === id)?.fullName ?? "the tutor";
+  const messageHref = (lesson: Lesson) => threadHref(threads, "/parent/messages", lesson.tutorId, lesson.studentId);
+  // The Up next card belongs to the week you're in; other weeks show only their own lessons.
+  const shownUpNext = isThisWeek ? upNext : undefined;
+
+  function toRow(lesson: Lesson): TimelineLessonView[] {
+    const child = colours.get(lesson.studentId);
+    if (!child) return [];
+    const name = child.student.firstName;
+    const subject = subjectShort(lesson.curriculumId, lesson.subjectId);
+    const view = lessonStatusView(lesson, "parent", { now, childKey: child.key });
+    const mark: TimelineMark =
+      view.key === "live"
+        ? "live"
+        : view.key === "done"
+          ? "done"
+          : view.key === "missed" || view.key === "cancelled"
+            ? "missed"
+            : view.key === "awaiting_payment"
+              ? "pending"
+              : lesson.id === shownUpNext?.id
+                ? "next"
+                : "upcoming";
+
+    const actions: TimelineAction[] = [];
+    if (view.action && view.action.label !== "Message tutor") {
+      actions.push({ ...view.action, primary: view.key === "awaiting_payment" });
+    }
+    actions.push({ label: "Message tutor", href: messageHref(lesson) });
+
+    return [
+      {
+        kind: "lesson",
+        id: lesson.id,
+        cat: child.cat,
+        mark,
+        start: formatTime(lesson.start),
+        range: formatTimeRange(lesson.start, lesson.durationMin),
+        struck: view.key === "cancelled",
+        name: only ? undefined : name,
+        title: lesson.title,
+        meta: `${subject} with ${tutorName(lesson.tutorId)} · ${lesson.durationMin} min · ${parentPayerNote(lesson, name)}`,
+        status: { label: view.label, tone: view.tone },
+        actions,
+      },
+    ];
+  }
+
+  const days: TimelineDayView[] = buildParentTimeline(weekStart, lessons, now).map((day) => ({
+    date: day.date,
+    isToday: day.date === today,
+    rows: day.items.flatMap((item): TimelineRowView[] =>
+      item.kind === "now" ? [{ kind: "now", time: formatTime(now) }] : toRow(item.lesson),
+    ),
+  }));
+
+  let upNextView: UpNextView | undefined;
+  const upNextChild = shownUpNext ? colours.get(shownUpNext.studentId) : undefined;
+  if (shownUpNext && upNextChild) {
+    const subject = subjectShort(shownUpNext.curriculumId, shownUpNext.subjectId);
+    upNextView = {
+      id: shownUpNext.id,
+      ...upNextEyebrow(shownUpNext, now),
+      cat: upNextChild.cat,
+      name: upNextChild.student.firstName,
+      title: shownUpNext.title,
+      meta: `${formatTimeRange(shownUpNext.start, shownUpNext.durationMin)} · ${subject} with ${tutorName(shownUpNext.tutorId)} · ${shownUpNext.durationMin} min`,
+      messageHref: messageHref(shownUpNext),
+    };
+  }
+
+  const progress = weekProgress(lessons, now);
+  const breakdown = [
+    progress.done > 0 ? `${progress.done} done` : "",
+    progress.missed > 0 ? `${progress.missed} missed` : "",
+    progress.toCome > 0 ? `${progress.toCome} to come` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const shownChildren = only ? [only] : children;
+  const kids = shownChildren.map((student) => {
+    const own = lessons.filter((lesson) => {
+      const key = lessonStatusKey(lesson, now);
+      return lesson.studentId === student.id && key !== "cancelled" && key !== "awaiting_payment";
+    });
+    const subjects = [...new Set(own.map((lesson) => subjectShort(lesson.curriculumId, lesson.subjectId)))];
+    return {
+      id: student.id,
+      name: student.firstName,
+      cat: colours.get(student.id)?.cat ?? 1,
+      line: own.length === 0 ? "No lessons this week" : `${plural(own.length, "lesson")} · ${subjects.join(", ")}`,
+    };
+  });
+
+  const weekHref = (start: string) => {
+    const params = new URLSearchParams();
+    if (childParam) params.set("child", childParam);
+    if (start !== thisWeek) params.set("week", start);
+    const search = params.toString();
+    return search ? `/parent/calendar?${search}` : "/parent/calendar";
+  };
 
   return (
     <>
       <PageHeader
         title="Calendar"
-        subtitle="Every lesson your children have had and have coming up. Tap a day for details."
+        subtitle={`Every lesson your children have had and have coming up, in ${TIMEZONE_LABEL}.`}
         actions={
           <UrlSegmentedControl
             param="child"
@@ -59,54 +201,72 @@ async function ParentCalendar({ searchParams }: { searchParams: SearchParams }) 
               { value: "both", label: children.length === 2 ? "Both children" : "All children" },
               ...children.map((child) => ({ value: childKey(child), label: child.firstName })),
             ]}
-            className="w-full sm:w-80"
+            className="w-full sm:w-96"
           />
         }
       />
-      <CalendarWithDayPanel
-        month={month}
-        today={today}
-        selectedDate={date}
-        events={parentCalendarEvents(lessons, tutorOf, colours, now)}
-        legend={parentLegend(colours)}
-        emptyDescription="Pick another day to see its lessons."
-      >
-        <SectionCard title={`${formatMonthTitle(monthOf(today), today)} so far`}>
-          <dl className="flex flex-col gap-2 text-[13px]">
-            {summary.children.map((row) => {
-              const child = children.find((item) => item.id === row.studentId);
-              return (
-                <div key={row.studentId} className="flex justify-between gap-3">
-                  <dt className="text-muted-foreground">{child?.firstName} · lessons attended</dt>
-                  <dd className="font-bold text-foreground">
-                    {row.attended} of {row.held}
-                  </dd>
-                </div>
-              );
-            })}
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">Still to come this month</dt>
-              <dd className="font-bold text-foreground">
-                {summary.stillToCome} {summary.stillToCome === 1 ? "lesson" : "lessons"}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">Waiting for your payment</dt>
-              <dd className={summary.waiting.count > 0 ? "font-bold text-status-warning-fg" : "font-bold text-foreground"}>
-                {summary.waiting.count > 0 ? `${summary.waiting.count} · ${formatMoney(summary.waiting.amount)}` : "None"}
-              </dd>
-            </div>
-          </dl>
-        </SectionCard>
-        <CheckboxCard label="Remind me an hour before each lesson, and tell me if a lesson is missed" />
-      </CalendarWithDayPanel>
+
+      <div className="mb-4 flex items-center gap-2">
+        <Link
+          href={weekHref(addGaboroneDays(weekStart, -7))}
+          aria-label="Previous week"
+          className={buttonVariants({ variant: "outline", size: "icon-sm" })}
+        >
+          <ChevronLeft aria-hidden="true" />
+        </Link>
+        <Link
+          href={weekHref(thisWeek)}
+          aria-current={isThisWeek ? "page" : undefined}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          This week
+        </Link>
+        <Link
+          href={weekHref(addGaboroneDays(weekStart, 7))}
+          aria-label="Next week"
+          className={buttonVariants({ variant: "outline", size: "icon-sm" })}
+        >
+          <ChevronRight aria-hidden="true" />
+        </Link>
+        <h2 className="ml-2 text-[17px] font-bold text-foreground" aria-live="polite">
+          {formatWeekTitle(weekStart)}
+        </h2>
+      </div>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          {upNextView ? <UpNextCard view={upNextView} /> : null}
+          <ParentTimeline days={days} />
+        </div>
+        <aside className="flex flex-col gap-4" aria-label="The week at a glance">
+          <WeekGlance
+            eyebrow={isThisWeek ? "This week" : "That week"}
+            total={progress.lessons === 0 ? "No lessons" : plural(progress.lessons, "lesson")}
+            breakdown={breakdown || undefined}
+            kids={kids}
+            waiting={progress.waiting}
+          />
+          <TimelineKey cat={kids[0]?.cat ?? 1} />
+        </aside>
+      </div>
     </>
   );
 }
 
 export default function ParentCalendarPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<CalendarSkeleton />}>
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading">
+          <div className="h-16 rounded-xl bg-divider-soft" />
+          <div className="h-9 w-80 rounded-lg bg-divider-soft" />
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="h-[640px] rounded-2xl bg-divider-soft" />
+            <div className="h-72 rounded-2xl bg-divider-soft" />
+          </div>
+        </div>
+      }
+    >
       <ParentCalendar searchParams={searchParams} />
     </Suspense>
   );
