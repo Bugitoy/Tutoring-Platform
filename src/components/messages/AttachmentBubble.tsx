@@ -1,7 +1,7 @@
 type AttachmentBubbleProps = {
   name: string;
   kind: "pdf" | "img";
-  /** "Added to your Library · 210 KB" */
+  /** "Added to your Resources · 210 KB" */
   note: string;
 };
 

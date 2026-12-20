@@ -40,7 +40,7 @@ type AskQuestionDialogProps = {
   defaultCurriculumId: string;
   defaultSubjectId: string;
   pool: SimilarCandidate[];
-  /** Pre-filled from the Library's "Ask the community", which also opens the dialog. */
+  /** Pre-filled from the study helper's "Ask the community", which also opens the dialog. */
   initialTitle?: string;
   baseHref?: string;
 };

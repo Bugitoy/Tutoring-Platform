@@ -32,7 +32,7 @@ export function LessonChat({ lessonId, role, viewerId, messages, onSent, names }
   const [pending, startTransition] = useTransition();
   const logRef = useRef<HTMLOListElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  // Only tutors share documents here; they land in the student's Library.
+  // Only tutors share documents here; they land in the student's Resources.
   const canShareFiles = role === "tutor";
   const studentName = Object.entries(names).find(([personId]) => personId !== viewerId)?.[1] ?? "the student";
 
@@ -97,7 +97,7 @@ export function LessonChat({ lessonId, role, viewerId, messages, onSent, names }
                     <AttachmentBubble
                       name={message.file.name}
                       kind={message.file.kind}
-                      note={`${role === "student" ? "Added to your Library" : `Added to ${studentName}’s Library`} · ${formatFileSize(message.file.sizeKb)}`}
+                      note={`${role === "student" ? "Added to your Resources" : `Added to ${studentName}’s Resources`} · ${formatFileSize(message.file.sizeKb)}`}
                     />
                   </div>
                 ) : (

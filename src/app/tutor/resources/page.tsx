@@ -136,7 +136,7 @@ async function TutorResources() {
               </div>
               <div>
                 <dt className="inline font-bold text-foreground">My students</dt>
-                <dd className="inline"> · appears in your students’ Library</dd>
+                <dd className="inline"> · appears in your students’ Resources</dd>
               </div>
               <div>
                 <dt className="inline font-bold text-foreground">For sale</dt>

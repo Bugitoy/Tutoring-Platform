@@ -25,7 +25,7 @@ export type CourseOption = { curriculumId: string; name: string; subjects: { id:
 
 const VISIBILITY: { value: Resource["visibility"]; label: string; description: string }[] = [
   { value: "private", label: "Private", description: "Only you, for use in your lessons" },
-  { value: "my_students", label: "My students", description: "Appears in your students’ Library" },
+  { value: "my_students", label: "My students", description: "Appears in your students’ Resources" },
   { value: "for_sale", label: "For sale", description: "Other tutors can buy it, minus Thanodi’s fee" },
 ];
 

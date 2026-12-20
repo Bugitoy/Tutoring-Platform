@@ -63,7 +63,7 @@ function checkPerson(fullName: string, email: string) {
   if (!EMAIL.test(email.trim())) throw new Error("Enter an email address like name@example.com.");
 }
 
-/** Saves Student · Profile. Find tutors and the Library read the same learning profile. */
+/** Saves Student · Profile. Find tutors and Resources' Past papers read the same learning profile. */
 export async function updateStudentProfile(id: string, input: StudentProfileInput): Promise<Student> {
   const student = getStudentById(id);
   if (!student) throw new Error("We couldn’t find your profile.");

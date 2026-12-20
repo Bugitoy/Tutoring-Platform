@@ -213,7 +213,7 @@ async function chatItems(
           kind: message.file.kind,
           note:
             fromTutor && ctx.about
-              ? `${viewer === "student" ? "Added to your Library" : `Added to ${ctx.about.firstName}’s Library`} · ${formatFileSize(message.file.sizeKb)}`
+              ? `${viewer === "student" ? "Added to your Resources" : `Added to ${ctx.about.firstName}’s Resources`} · ${formatFileSize(message.file.sizeKb)}`
               : `${message.file.kind === "pdf" ? "PDF" : "Image"} · ${formatFileSize(message.file.sizeKb)}`,
         }
       : undefined;

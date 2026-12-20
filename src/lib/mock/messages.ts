@@ -81,7 +81,7 @@ export const MESSAGES: Message[] = [
     senderId: IDS.sebego,
     sentAt: cat("2026-10-22", "12:31"),
     kind: "text",
-    text: "Sure! Bring any test questions you’re worried about. I’ve shared a short worksheet in your Library to look at first.",
+    text: "Sure! Bring any test questions you’re worried about. I’ve shared a short worksheet in your Resources to look at first.",
   },
   {
     id: "msg-neo-sebego-3",

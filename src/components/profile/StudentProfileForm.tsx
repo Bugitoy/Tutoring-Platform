@@ -85,7 +85,7 @@ export function StudentProfileForm({ initials, summary, initial, parent, cardLab
       const result = await saveStudentProfile(draft);
       if (result.ok) {
         setSaved(draft);
-        toast.success("Profile saved. Find tutors and your Library now use these choices.");
+        toast.success("Profile saved. Find tutors and Past papers now use these choices.");
       } else toast.error(result.error);
     });
   }
@@ -184,7 +184,7 @@ export function StudentProfileForm({ initials, summary, initial, parent, cardLab
               Learning profile
             </h2>
             <p className="mt-1 mb-4 text-[13px] text-muted-foreground">
-              Used to match you with tutors and to filter past papers in your Library.
+              Used to match you with tutors and to open Past papers on your curriculum.
             </p>
             <LearningProfileFields
               idPrefix={id}
