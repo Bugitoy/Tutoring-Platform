@@ -13,7 +13,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { childKey, childLabel, pickChild } from "@/lib/children";
 import { nowIso } from "@/lib/clock";
 import { getChildMonth, getComingUp, getLesson, getPendingPaymentRequests, getTutorsForStudent } from "@/lib/data/lessons";
-import { getThreads } from "@/lib/data/messages";
+import { getThreads, threadHref } from "@/lib/data/messages";
 import { getChildrenForParent, getDemoSession, getStudent } from "@/lib/data/profiles";
 import { getReportsForParent, getTermProgress } from "@/lib/data/reports";
 import { listTutors } from "@/lib/data/tutors";
@@ -83,14 +83,12 @@ async function ParentHome({ searchParams }: { searchParams: SearchParams }) {
   const childTutors = teaching.flatMap(({ tutorId, subjects }) => {
     const tutor = tutorOf(tutorId);
     if (!tutor) return [];
-    const withTutor = threads.filter((thread) => thread.participantIds.includes(tutorId));
-    const thread = withTutor.find((item) => item.aboutStudentId === child.id) ?? withTutor[0];
     return [
       {
         tutor,
         subjects: joinAnd([...new Set(subjects.map((item) => subjectShort(item.curriculumId, item.subjectId)))]),
         checks: checksLine(tutor),
-        messageHref: thread ? `/parent/messages?thread=${thread.id}` : "/parent/messages",
+        messageHref: threadHref(threads, "/parent/messages", tutorId, child.id),
       },
     ];
   });

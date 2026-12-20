@@ -39,6 +39,13 @@ export async function getThreads(userId: string): Promise<Thread[]> {
   );
 }
 
+/** A link to the thread with `otherId`, preferring the one about `aboutStudentId`; the inbox if there is none. */
+export function threadHref(threads: Thread[], basePath: string, otherId: string, aboutStudentId?: string): string {
+  const withOther = threads.filter((thread) => thread.participantIds.includes(otherId));
+  const thread = withOther.find((item) => item.aboutStudentId === aboutStudentId) ?? withOther[0];
+  return thread ? `${basePath}?thread=${thread.id}` : basePath;
+}
+
 export async function getThread(threadId: string): Promise<Thread | undefined> {
   return THREADS.find((thread) => thread.id === threadId);
 }
